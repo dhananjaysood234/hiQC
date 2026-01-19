@@ -537,7 +537,7 @@ export default function HiQCProductManager() {
     });
     // Sort revisions within each group
     Object.keys(groups).forEach(name => {
-      groups[name].sort((a, b) => a.revision.localeCompare(b.revision));
+      groups[name].sort((a, b) => (a.revision || '').localeCompare(b.revision || ''));
     });
     return Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]));
   }, [filteredProducts]);
@@ -701,6 +701,7 @@ export default function HiQCProductManager() {
               <div className="p-2 border-b border-slate-700/50"><div className="relative"><Search className="w-4 h-4 absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" /><input type="text" placeholder="Search..." value={productSearch} onChange={e => setProductSearch(e.target.value)} className="w-full pl-8 pr-3 py-1.5 bg-slate-900/50 border border-slate-600/50 rounded-lg text-white text-sm placeholder-slate-500" /></div></div>
               <div className="p-2 space-y-1 overflow-y-auto flex-1">
                 {groupedProducts.map(([name, prods]) => {
+                  if (!prods || prods.length === 0) return null;
                   const hasMultipleRevs = prods.length > 1;
                   const isExpanded = expandedProductGroups[name];
                   const anyModified = prods.some(p => p.isModified);
@@ -721,7 +722,7 @@ export default function HiQCProductManager() {
                               <button key={p.id} onClick={() => { setSelectedProductId(p.id); setSelectedPath({ type: 'product', productId: p.id }); setExpandedNodes(pr => ({ ...pr, [p.id]: true, [`ep-${p.id}`]: true })); }} className={`w-full text-left p-2 rounded-lg text-sm ${p.isModified ? 'bg-yellow-500/20 border border-yellow-500/40 text-yellow-300' : selectedProductId === p.id ? 'bg-red-500/20 border border-red-500/40 text-white' : 'hover:bg-slate-700/50 text-slate-300 border border-transparent'}`}>
                                 <div className="flex items-center gap-2">
                                   <span className="text-xs text-slate-400">Rev:</span>
-                                  <span className="truncate flex-1">{p.revision}</span>
+                                  <span className="truncate flex-1">{p.revision || ''}</span>
                                   {p.isModified && <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />}
                                 </div>
                               </button>
@@ -732,10 +733,11 @@ export default function HiQCProductManager() {
                     );
                   } else {
                     const p = prods[0];
+                    if (!p) return null;
                     return (
                       <button key={p.id} onClick={() => { setSelectedProductId(p.id); setSelectedPath({ type: 'product', productId: p.id }); setExpandedNodes(pr => ({ ...pr, [p.id]: true, [`ep-${p.id}`]: true })); }} className={`w-full text-left p-2 rounded-lg text-sm ${p.isModified ? 'bg-yellow-500/20 border border-yellow-500/40 text-yellow-300' : selectedProductId === p.id ? 'bg-red-500/20 border border-red-500/40 text-white' : 'hover:bg-slate-700/50 text-slate-300 border border-transparent'}`}>
                         <div className="flex items-center gap-2"><span className="truncate flex-1">{p.name || 'New'}</span>{p.isModified && <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />}</div>
-                        <p className="text-xs text-slate-400">Rev: {p.revision}</p>
+                        <p className="text-xs text-slate-400">Rev: {p.revision || ''}</p>
                       </button>
                     );
                   }

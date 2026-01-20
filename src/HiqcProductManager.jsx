@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { ChevronDown, ChevronRight, Plus, Trash2, Download, Upload, Package, Layers, ListChecks, Database, Settings, AlertCircle, CheckCircle2, FileText, FolderTree, Cog, FlaskConical, Lock, Eye, EyeOff, Shield, Filter, LockOpen, Underline, Search, ClipboardList, BarChart3 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Plus, Trash2, Download, Upload, Package, Layers, ListChecks, Database, Settings, AlertCircle, CheckCircle2, FileText, FolderTree, Cog, FlaskConical, Lock, Eye, EyeOff, Shield, Filter, LockOpen, Underline, Search, ClipboardList, BarChart3, Beaker, Copy } from 'lucide-react';
 import * as XLSX from 'xlsx';
 
 const generateId = () => `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
@@ -16,6 +16,7 @@ const defaultConfig = {
   trainingRequirementGroups: ['TRG_IQC_Basic', 'TRG_IQC_Advanced', 'TRG_Inspector'],
   unitsOfMeasure: ['EA', 'CM', 'MM', 'IN', 'KG', 'LB', 'ML', 'L', 'G', 'OZ'],
   objectTypes: ['Container', 'Mfg Order', 'Product', 'Resource', 'Spec'],
+  aqlRejectReasonsGroups: ['Defect Group 1', 'Defect Group 2', 'Visual Defects', 'Dimensional Defects'],
   settingsPassword: DEFAULT_PASSWORD
 };
 
@@ -27,6 +28,8 @@ const dataPointTypes = [{ value: 'Value Data Point', label: 'Value Data Point' }
 const valueDataTypes = [{ value: 'Integer', label: 'Integer' }, { value: 'Float', label: 'Float' }, { value: 'String', label: 'String' }, { value: 'Boolean', label: 'Boolean' }, { value: 'Decimal', label: 'Decimal' }, { value: 'Timestamp', label: 'Timestamp' }];
 const displayModes = [{ value: 'DropDown', label: 'Drop Down' }, { value: 'None', label: 'None' }, { value: 'PickList', label: 'Pick List' }];
 const selectionValueTypes = [{ value: 'ObjectGroup', label: 'Object Group' }, { value: 'Query', label: 'Query' }, { value: 'Static', label: 'Static' }];
+const sampleTypes = [{ value: 'Measured', label: 'Measured' }, { value: 'Counted', label: 'Counted' }];
+const sampleDataTypes = [{ value: 'Boolean', label: 'Boolean' }, { value: 'Decimal', label: 'Decimal' }, { value: 'Fixed', label: 'Fixed' }, { value: 'Float', label: 'Float' }, { value: 'Integer', label: 'Integer' }];
 
 const getTaskListOptions = n => [{ value: 'Material Information', label: 'Material Information' }, { value: `${n}-Cert. of Conformity Req`, label: `${n}-Cert. of Conformity Req` }, { value: `${n}-Inspection`, label: `${n}-Inspection` }, { value: '2nd Signature Review', label: '2nd Signature Review' }, { value: 'Labeling', label: 'Labeling' }];
 
@@ -114,7 +117,7 @@ const IntegerInput = ({ label, value, onChange, required }) => {
 const FormCheckbox = ({ label, checked, onChange }) => (<div className="flex items-center space-x-3 cursor-pointer" onClick={() => onChange(!checked)}><div className={`w-5 h-5 rounded border-2 flex items-center justify-center ${checked ? 'bg-red-500 border-red-500' : 'border-slate-500'}`}>{checked && <CheckCircle2 className="w-4 h-4 text-white" />}</div><span className="text-sm text-slate-300">{label}</span></div>);
 const Toast = ({ message, type = 'success', onClose }) => { useEffect(() => { const t = setTimeout(onClose, 3000); return () => clearTimeout(t); }, [onClose]); return (<div className={`fixed bottom-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg ${type === 'success' ? 'bg-emerald-500' : 'bg-rose-500'}`}>{type === 'success' ? <CheckCircle2 className="w-5 h-5 text-white" /> : <AlertCircle className="w-5 h-5 text-white" />}<span className="text-white font-medium">{message}</span></div>); };
 
-const TreeItem = ({ icon: Icon, label, badge, level = 0, isSelected, onClick, onAdd, onDelete, children, isExpanded, onToggle, isModified }) => (<div><div className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer group ${isModified ? 'bg-yellow-500/20 border border-yellow-500/40' : isSelected ? 'bg-red-500/20 border border-red-500/40' : 'hover:bg-slate-700/50 border border-transparent'}`} style={{ marginLeft: level * 20 }} onClick={onClick}>{children ? <button onClick={e => { e.stopPropagation(); onToggle?.(); }} className="p-0.5">{isExpanded ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}</button> : <div className="w-5" />}<Icon className={`w-4 h-4 ${isModified ? 'text-yellow-400' : isSelected ? 'text-red-400' : 'text-slate-400'}`} /><span className={`flex-1 text-sm truncate ${isModified ? 'text-yellow-300' : isSelected ? 'text-red-300' : 'text-slate-300'}`}>{label}</span>{isModified && <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />}{badge > 0 && <span className="px-1.5 py-0.5 text-xs rounded-full bg-slate-600 text-slate-300">{badge}</span>}<div className="flex gap-1 opacity-0 group-hover:opacity-100">{onAdd && <button onClick={e => { e.stopPropagation(); onAdd(); }} className="p-1 hover:bg-red-500/20 rounded text-slate-400"><Plus className="w-3.5 h-3.5" /></button>}{onDelete && <button onClick={e => { e.stopPropagation(); onDelete(); }} className="p-1 hover:bg-rose-500/20 rounded text-slate-400"><Trash2 className="w-3.5 h-3.5" /></button>}</div></div>{isExpanded && children}</div>);
+const TreeItem = ({ icon: Icon, label, badge, level = 0, isSelected, onClick, onAdd, onDelete, onCopy, children, isExpanded, onToggle, isModified }) => (<div><div className={`flex items-center gap-2 px-3 py-2 rounded-lg cursor-pointer group ${isModified ? 'bg-yellow-500/20 border border-yellow-500/40' : isSelected ? 'bg-red-500/20 border border-red-500/40' : 'hover:bg-slate-700/50 border border-transparent'}`} style={{ marginLeft: level * 20 }} onClick={onClick}>{children ? <button onClick={e => { e.stopPropagation(); onToggle?.(); }} className="p-0.5">{isExpanded ? <ChevronDown className="w-4 h-4 text-slate-400" /> : <ChevronRight className="w-4 h-4 text-slate-400" />}</button> : <div className="w-5" />}<Icon className={`w-4 h-4 ${isModified ? 'text-yellow-400' : isSelected ? 'text-red-400' : 'text-slate-400'}`} /><span className={`flex-1 text-sm truncate ${isModified ? 'text-yellow-300' : isSelected ? 'text-red-300' : 'text-slate-300'}`}>{label}</span>{isModified && <span className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse" />}{badge > 0 && <span className="px-1.5 py-0.5 text-xs rounded-full bg-slate-600 text-slate-300">{badge}</span>}<div className="flex gap-1 opacity-0 group-hover:opacity-100">{onAdd && <button onClick={e => { e.stopPropagation(); onAdd(); }} className="p-1 hover:bg-red-500/20 rounded text-slate-400"><Plus className="w-3.5 h-3.5" /></button>}{onCopy && <button onClick={e => { e.stopPropagation(); onCopy(); }} className="p-1 hover:bg-blue-500/20 rounded text-slate-400" title="Copy"><Copy className="w-3.5 h-3.5" /></button>}{onDelete && <button onClick={e => { e.stopPropagation(); onDelete(); }} className="p-1 hover:bg-rose-500/20 rounded text-slate-400"><Trash2 className="w-3.5 h-3.5" /></button>}</div></div>{isExpanded && children}</div>);
 
 const ConfigListEditor = ({ title, items, onAdd, onRemove, placeholder, newValue, setNewValue }) => { const add = () => { if (newValue?.trim() && !items.includes(newValue.trim())) { onAdd(newValue.trim()); setNewValue(''); } }; return (<div className="space-y-3"><h4 className="text-sm font-medium text-white">{title}</h4><div className="flex gap-2"><input value={newValue || ''} onChange={e => setNewValue(e.target.value)} placeholder={placeholder} onKeyPress={e => e.key === 'Enter' && add()} className="flex-1 px-3 py-2 bg-slate-900/50 border border-slate-600/50 rounded-lg text-white text-sm" /><button onClick={add} className="px-3 py-2 bg-red-500/20 text-red-300 rounded-lg"><Plus className="w-4 h-4" /></button></div><div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">{items.map((item, i) => <span key={i} className="inline-flex items-center gap-1 px-2 py-1 bg-slate-700/50 rounded text-sm text-slate-300">{item}<button onClick={() => onRemove(item)} className="hover:text-rose-400"><Trash2 className="w-3 h-3" /></button></span>)}</div></div>); };
 
@@ -178,7 +181,33 @@ export default function HiQCProductManager() {
   
   const clearModifiedFlags = useCallback(() => setData(p => ({ 
     ...p, 
-    products: p.products.map(pr => ({ ...pr, isModified: false })),
+    products: p.products.map(pr => ({ 
+      ...pr, 
+      isModified: false,
+      electronicProcedure: pr.electronicProcedure ? {
+        ...pr.electronicProcedure,
+        isModified: false,
+        taskLists: (pr.electronicProcedure.taskLists || []).map(tl => ({
+          ...tl,
+          isModified: false,
+          taskItems: (tl.taskItems || []).map(ti => ({ ...ti, isModified: false }))
+        }))
+      } : pr.electronicProcedure,
+      dataCollectionDefs: (pr.dataCollectionDefs || []).map(dcd => ({
+        ...dcd,
+        isModified: false,
+        dataPoints: (dcd.dataPoints || []).map(dp => ({ ...dp, isModified: false }))
+      })),
+      samplingPlans: (pr.samplingPlans || []).map(sp => ({
+        ...sp,
+        isModified: false,
+        sampleTests: (sp.sampleTests || []).map(st => ({
+          ...st,
+          isModified: false,
+          sampleDataPoints: (st.sampleDataPoints || []).map(sdp => ({ ...sdp, isModified: false }))
+        }))
+      }))
+    })),
     commonObjects: {
       ...p.commonObjects,
       aqlLevels: (p.commonObjects?.aqlLevels || []).map(a => ({ ...a, isModified: false })),
@@ -236,24 +265,97 @@ export default function HiQCProductManager() {
   const handleChangePw = useCallback(() => { if (newPw.length < 4) { showToast('Min 4 characters', 'error'); return; } if (newPw !== confirmPw) { showToast('Passwords do not match', 'error'); return; } updatePassword(newPw); setNewPw(''); setConfirmPw(''); }, [newPw, confirmPw, updatePassword, showToast]);
 
   const updateProduct = useCallback((id, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === id ? { ...pr, ...u, isModified: true } : pr) })), []);
-  const addProduct = useCallback(() => { const id = generateId(); const np = { id, name: '', revision: 'A', description: '', productType: 'IQC', productFamily: selectedFamily === 'All' ? '' : selectedFamily, isModified: true, electronicProcedure: { id: generateId(), revision: '1', description: '', isROR: true, executionMode: '1', taskLists: [] }, dataCollectionDefs: [], samplingPlans: [] }; setData(p => ({ ...p, products: [...p.products, np] })); setSelectedProductId(id); setSelectedPath({ type: 'product', productId: id }); showToast('Product created'); }, [showToast, selectedFamily]);
+  const addProduct = useCallback(() => { const id = generateId(); const np = { id, name: '', revision: 'A', description: '', productType: 'IQC', productFamily: selectedFamily === 'All' ? '' : selectedFamily, isModified: true, electronicProcedure: { id: generateId(), revision: '1', description: '', isROR: true, executionMode: '1', isModified: false, taskLists: [] }, dataCollectionDefs: [], samplingPlans: [] }; setData(p => ({ ...p, products: [...p.products, np] })); setSelectedProductId(id); setSelectedPath({ type: 'product', productId: id }); showToast('Product created'); }, [showToast, selectedFamily]);
   const deleteProduct = useCallback(id => { setData(p => ({ ...p, products: p.products.filter(pr => pr.id !== id) })); if (selectedProductId === id) { setSelectedProductId(null); setSelectedPath(null); } showToast('Deleted'); }, [selectedProductId, showToast]);
-  const updateEP = useCallback((id, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === id ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, ...u } } : pr) })), []);
-  const addTaskList = useCallback((pid, name) => { const prod = data.products.find(p => p.id === pid); const seq = (prod?.electronicProcedure?.taskLists?.length || 0) + 1; const tl = { id: generateId(), name, sequence: seq, description: '', isROR: true, executionMode: '1', instruction: '', taskItems: [] }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: [...(pr.electronicProcedure.taskLists || []), tl] } } : pr) })); setExpandedNodes(p => ({ ...p, [`ep-${pid}`]: true, [tl.id]: true })); showToast('Task List added'); }, [data.products, showToast]);
-  const updateTaskList = useCallback((pid, tlid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: pr.electronicProcedure.taskLists.map(tl => tl.id === tlid ? { ...tl, ...u } : tl) } } : pr) })), []);
+  
+  // Deep copy helper for generating new IDs
+  const deepCopyWithNewIds = useCallback((obj) => {
+    if (Array.isArray(obj)) return obj.map(item => deepCopyWithNewIds(item));
+    if (obj !== null && typeof obj === 'object') {
+      const newObj = {};
+      for (const key in obj) {
+        if (key === 'id') newObj[key] = generateId();
+        else if (key === 'dataCollectionDefId' || key === 'samplingPlanId') newObj[key] = null; // Reset references
+        else newObj[key] = deepCopyWithNewIds(obj[key]);
+      }
+      return newObj;
+    }
+    return obj;
+  }, []);
+  
+  // Copy product with all children
+  const [copyModal, setCopyModal] = useState({ open: false, productId: null, newRevision: '' });
+  const copyProduct = useCallback((sourceId) => {
+    const source = data.products.find(p => p.id === sourceId);
+    if (!source) return;
+    const newRevision = copyModal.newRevision || 'COPY';
+    const newId = generateId();
+    
+    // Deep copy all nested objects with new IDs
+    const copiedEP = deepCopyWithNewIds(source.electronicProcedure);
+    const copiedDCDs = deepCopyWithNewIds(source.dataCollectionDefs || []);
+    const copiedSPs = deepCopyWithNewIds(source.samplingPlans || []);
+    
+    // Create ID mapping for DCD and SP references
+    const dcdIdMap = {};
+    const spIdMap = {};
+    (source.dataCollectionDefs || []).forEach((dcd, i) => { dcdIdMap[dcd.id] = copiedDCDs[i].id; });
+    (source.samplingPlans || []).forEach((sp, i) => { spIdMap[sp.id] = copiedSPs[i].id; });
+    
+    // Update task item references to new DCD/SP IDs
+    copiedEP.taskLists?.forEach(tl => {
+      tl.taskItems?.forEach(ti => {
+        if (ti.dataCollectionDefId && dcdIdMap[ti.dataCollectionDefId]) ti.dataCollectionDefId = dcdIdMap[ti.dataCollectionDefId];
+        if (ti.samplingPlanId && spIdMap[ti.samplingPlanId]) ti.samplingPlanId = spIdMap[ti.samplingPlanId];
+      });
+    });
+    
+    const newProduct = {
+      id: newId,
+      name: source.name,
+      revision: newRevision,
+      description: source.description,
+      productType: source.productType,
+      productFamily: source.productFamily,
+      isModified: true,
+      electronicProcedure: { ...copiedEP, isModified: true },
+      dataCollectionDefs: copiedDCDs.map(dcd => ({ ...dcd, isModified: true })),
+      samplingPlans: copiedSPs.map(sp => ({ ...sp, isModified: true }))
+    };
+    
+    setData(p => ({ ...p, products: [...p.products, newProduct] }));
+    setSelectedProductId(newId);
+    setSelectedPath({ type: 'product', productId: newId });
+    setCopyModal({ open: false, productId: null, newRevision: '' });
+    showToast(`Copied ${source.name}:${source.revision} to ${source.name}:${newRevision}`);
+  }, [data.products, copyModal.newRevision, deepCopyWithNewIds, showToast]);
+  
+  const updateEP = useCallback((id, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === id ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, ...u, isModified: true } } : pr) })), []);
+  const addTaskList = useCallback((pid, name) => { const prod = data.products.find(p => p.id === pid); const seq = (prod?.electronicProcedure?.taskLists?.length || 0) + 1; const tl = { id: generateId(), name, sequence: seq, description: '', isROR: true, executionMode: '1', instruction: '', isModified: true, taskItems: [] }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: [...(pr.electronicProcedure.taskLists || []), tl] } } : pr) })); setExpandedNodes(p => ({ ...p, [`ep-${pid}`]: true, [tl.id]: true })); showToast('Task List added'); }, [data.products, showToast]);
+  const updateTaskList = useCallback((pid, tlid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: pr.electronicProcedure.taskLists.map(tl => tl.id === tlid ? { ...tl, ...u, isModified: true } : tl) } } : pr) })), []);
   const deleteTaskList = useCallback((pid, tlid) => { setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: pr.electronicProcedure.taskLists.filter(tl => tl.id !== tlid) } } : pr) })); if (selectedPath?.tlId === tlid) setSelectedPath({ type: 'ep', productId: pid }); }, [selectedPath]);
-  const addTaskItem = useCallback((pid, tlid) => { const prod = data.products.find(p => p.id === pid); const tl = prod?.electronicProcedure?.taskLists?.find(t => t.id === tlid); const ti = { id: generateId(), name: '', sequence: (tl?.taskItems?.length || 0) + 1, instruction: '', taskItemType: 'InstructionTask', taskType: '3', instructionType: 'DataCollection', documentSet: '', minIterations: 1, maxIterations: 0, advanceToNext: false, eSigRequirement: '', trainingRequirementGroup: '', dataCollectionDefId: null, transactionPage: '', samplingPlanId: null, computation: '' }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: pr.electronicProcedure.taskLists.map(t => t.id === tlid ? { ...t, taskItems: [...(t.taskItems || []), ti] } : t) } } : pr) })); setExpandedNodes(p => ({ ...p, [tlid]: true })); }, [data.products]);
-  const updateTaskItem = useCallback((pid, tlid, tiid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: pr.electronicProcedure.taskLists.map(tl => tl.id === tlid ? { ...tl, taskItems: tl.taskItems.map(ti => ti.id === tiid ? { ...ti, ...u } : ti) } : tl) } } : pr) })), []);
+  const addTaskItem = useCallback((pid, tlid) => { const prod = data.products.find(p => p.id === pid); const tl = prod?.electronicProcedure?.taskLists?.find(t => t.id === tlid); const ti = { id: generateId(), name: '', sequence: (tl?.taskItems?.length || 0) + 1, instruction: '', taskItemType: 'InstructionTask', taskType: '3', instructionType: 'DataCollection', documentSet: '', minIterations: 1, maxIterations: 0, advanceToNext: false, eSigRequirement: '', trainingRequirementGroup: '', dataCollectionDefId: null, transactionPage: '', samplingPlanId: null, computation: '', isModified: true }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: pr.electronicProcedure.taskLists.map(t => t.id === tlid ? { ...t, isModified: true, taskItems: [...(t.taskItems || []), ti] } : t) } } : pr) })); setExpandedNodes(p => ({ ...p, [tlid]: true })); }, [data.products]);
+  const updateTaskItem = useCallback((pid, tlid, tiid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: pr.electronicProcedure.taskLists.map(tl => tl.id === tlid ? { ...tl, taskItems: tl.taskItems.map(ti => ti.id === tiid ? { ...ti, ...u, isModified: true } : ti) } : tl) } } : pr) })), []);
   const deleteTaskItem = useCallback((pid, tlid, tiid) => { setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: pr.electronicProcedure.taskLists.map(tl => tl.id === tlid ? { ...tl, taskItems: tl.taskItems.filter(ti => ti.id !== tiid) } : tl) } } : pr) })); if (selectedPath?.tiId === tiid) setSelectedPath({ type: 'taskList', productId: pid, tlId: tlid }); }, [selectedPath]);
-  const addDCD = useCallback(pid => { const prod = data.products.find(p => p.id === pid); let c = (prod.dataCollectionDefs?.length || 0) + 1; let nm = `${prod.name}-DC${String(c).padStart(2, '0')}`; while (prod.dataCollectionDefs?.some(d => d.name === nm)) { c++; nm = `${prod.name}-DC${String(c).padStart(2, '0')}`; } const dcd = { id: generateId(), name: nm, description: '', isROR: true, displayLimits: false, dataPointLayout: 'Row Column Position', dataPoints: [] }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: [...(pr.dataCollectionDefs || []), dcd] } : pr) })); setExpandedNodes(p => ({ ...p, [dcd.id]: true })); }, [data.products]);
-  const updateDCD = useCallback((pid, dcdid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: pr.dataCollectionDefs.map(d => d.id === dcdid ? { ...d, ...u } : d) } : pr) })), []);
+  const addDCD = useCallback(pid => { const prod = data.products.find(p => p.id === pid); let c = (prod.dataCollectionDefs?.length || 0) + 1; let nm = `${prod.name}-DC${String(c).padStart(2, '0')}`; while (prod.dataCollectionDefs?.some(d => d.name === nm)) { c++; nm = `${prod.name}-DC${String(c).padStart(2, '0')}`; } const dcd = { id: generateId(), name: nm, description: '', isROR: true, displayLimits: false, dataPointLayout: 'Row Column Position', isModified: true, dataPoints: [] }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: [...(pr.dataCollectionDefs || []), dcd] } : pr) })); setExpandedNodes(p => ({ ...p, [dcd.id]: true })); }, [data.products]);
+  const updateDCD = useCallback((pid, dcdid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: pr.dataCollectionDefs.map(d => d.id === dcdid ? { ...d, ...u, isModified: true } : d) } : pr) })), []);
   const deleteDCD = useCallback((pid, dcdid) => { setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: pr.dataCollectionDefs.filter(d => d.id !== dcdid) } : pr) })); if (selectedPath?.dcdId === dcdid) setSelectedPath({ type: 'product', productId: pid }); }, [selectedPath]);
-  const addDP = useCallback((pid, dcdid) => { const prod = data.products.find(p => p.id === pid); const dcd = prod?.dataCollectionDefs?.find(d => d.id === dcdid); const dp = { id: generateId(), name: '', rowPosition: 1, columnPosition: (dcd?.dataPoints?.length || 0) + 1, required: false, dataPointType: 'Value Data Point', dataType: 'String', uom: '', defaultValue: '', isReadOnly: false, booleanTrue: '', booleanFalse: '', lowerLimit: '', upperLimit: '', limitOverrideAllowed: false, mapToAttribute: false, attributeName: '', displayMode: '', objectType: '', selectionValueType: '' }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: pr.dataCollectionDefs.map(d => d.id === dcdid ? { ...d, dataPoints: [...(d.dataPoints || []), dp] } : d) } : pr) })); setExpandedNodes(p => ({ ...p, [dcdid]: true })); }, [data.products]);
-  const updateDP = useCallback((pid, dcdid, dpid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: pr.dataCollectionDefs.map(d => d.id === dcdid ? { ...d, dataPoints: d.dataPoints.map(dp => dp.id === dpid ? { ...dp, ...u } : dp) } : d) } : pr) })), []);
+  const addDP = useCallback((pid, dcdid) => { const prod = data.products.find(p => p.id === pid); const dcd = prod?.dataCollectionDefs?.find(d => d.id === dcdid); const dp = { id: generateId(), name: '', rowPosition: 1, columnPosition: (dcd?.dataPoints?.length || 0) + 1, required: false, dataPointType: 'Value Data Point', dataType: 'String', uom: '', defaultValue: '', isReadOnly: false, booleanTrue: '', booleanFalse: '', lowerLimit: '', upperLimit: '', limitOverrideAllowed: false, mapToAttribute: false, attributeName: '', displayMode: '', objectType: '', selectionValueType: '', isModified: true }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: pr.dataCollectionDefs.map(d => d.id === dcdid ? { ...d, isModified: true, dataPoints: [...(d.dataPoints || []), dp] } : d) } : pr) })); setExpandedNodes(p => ({ ...p, [dcdid]: true })); }, [data.products]);
+  const updateDP = useCallback((pid, dcdid, dpid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: pr.dataCollectionDefs.map(d => d.id === dcdid ? { ...d, dataPoints: d.dataPoints.map(dp => dp.id === dpid ? { ...dp, ...u, isModified: true } : dp) } : d) } : pr) })), []);
   const deleteDP = useCallback((pid, dcdid, dpid) => { setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: pr.dataCollectionDefs.map(d => d.id === dcdid ? { ...d, dataPoints: d.dataPoints.filter(dp => dp.id !== dpid) } : d) } : pr) })); if (selectedPath?.dpId === dpid) setSelectedPath({ type: 'dcd', productId: pid, dcdId: dcdid }); }, [selectedPath]);
-  const addSP = useCallback(pid => { const prod = data.products.find(p => p.id === pid); const sp = { id: generateId(), name: `${prod.name}-SP${String((prod.samplingPlans?.length || 0) + 1).padStart(2, '0')}`, description: '', isROR: true, spec: '' }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: [...(pr.samplingPlans || []), sp] } : pr) })); }, [data.products]);
-  const updateSP = useCallback((pid, spid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.map(s => s.id === spid ? { ...s, ...u } : s) } : pr) })), []);
-  const deleteSP = useCallback((pid, spid) => { setData(p => ({ ...p, products: p.products.filter(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.filter(s => s.id !== spid) } : pr) })); if (selectedPath?.spId === spid) setSelectedPath({ type: 'product', productId: pid }); }, [selectedPath]);
+  const addSP = useCallback(pid => { const prod = data.products.find(p => p.id === pid); const sp = { id: generateId(), name: `${prod.name}-SP${String((prod.samplingPlans?.length || 0) + 1).padStart(2, '0')}`, description: '', isROR: true, spec: '', sampleSizeBasedOnStartQty: true, isModified: true, sampleTests: [] }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: [...(pr.samplingPlans || []), sp] } : pr) })); setExpandedNodes(p => ({ ...p, [sp.id]: true })); }, [data.products]);
+  const updateSP = useCallback((pid, spid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.map(s => s.id === spid ? { ...s, ...u, isModified: true } : s) } : pr) })), []);
+  const deleteSP = useCallback((pid, spid) => { setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.filter(s => s.id !== spid) } : pr) })); if (selectedPath?.spId === spid) setSelectedPath({ type: 'product', productId: pid }); }, [selectedPath]);
+  
+  // Sample Test CRUD (child of Sampling Plan)
+  const addSampleTest = useCallback((pid, spid) => { const prod = data.products.find(p => p.id === pid); const sp = prod?.samplingPlans?.find(s => s.id === spid); const st = { id: generateId(), name: '', description: '', instruction: '', sampleType: 'Measured', aqlRejectReasonsGroup: '', isModified: true, sampleDataPoints: [] }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.map(s => s.id === spid ? { ...s, isModified: true, sampleTests: [...(s.sampleTests || []), st] } : s) } : pr) })); setExpandedNodes(p => ({ ...p, [spid]: true })); }, [data.products]);
+  const updateSampleTest = useCallback((pid, spid, stid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.map(s => s.id === spid ? { ...s, sampleTests: (s.sampleTests || []).map(st => st.id === stid ? { ...st, ...u, isModified: true } : st) } : s) } : pr) })), []);
+  const deleteSampleTest = useCallback((pid, spid, stid) => { setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.map(s => s.id === spid ? { ...s, sampleTests: (s.sampleTests || []).filter(st => st.id !== stid) } : s) } : pr) })); if (selectedPath?.stId === stid) setSelectedPath({ type: 'samplingPlan', productId: pid, spId: spid }); }, [selectedPath]);
+  
+  // Sample Data Point CRUD (child of Sample Test)
+  const addSampleDP = useCallback((pid, spid, stid) => { const sdp = { id: generateId(), name: '', description: '', dataType: 'Integer', uom: '', showLimits: true, lowerLimit: '', upperLimit: '', defaultValue: '', isModified: true }; setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.map(s => s.id === spid ? { ...s, sampleTests: (s.sampleTests || []).map(st => st.id === stid ? { ...st, isModified: true, sampleDataPoints: [...(st.sampleDataPoints || []), sdp] } : st) } : s) } : pr) })); setExpandedNodes(p => ({ ...p, [stid]: true })); }, []);
+  const updateSampleDP = useCallback((pid, spid, stid, sdpid, u) => setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.map(s => s.id === spid ? { ...s, sampleTests: (s.sampleTests || []).map(st => st.id === stid ? { ...st, sampleDataPoints: (st.sampleDataPoints || []).map(sdp => sdp.id === sdpid ? { ...sdp, ...u, isModified: true } : sdp) } : st) } : s) } : pr) })), []);
+  const deleteSampleDP = useCallback((pid, spid, stid, sdpid) => { setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.map(s => s.id === spid ? { ...s, sampleTests: (s.sampleTests || []).map(st => st.id === stid ? { ...st, sampleDataPoints: (st.sampleDataPoints || []).filter(sdp => sdp.id !== sdpid) } : st) } : s) } : pr) })); if (selectedPath?.sdpId === sdpid) setSelectedPath({ type: 'sampleTest', productId: pid, spId: spid, stId: stid }); }, [selectedPath]);
 
   // AQL Level CRUD
   const addAQLLevel = useCallback(() => { const id = generateId(); const aql = { id, name: '', description: '', isModified: true, sampleSizeDetails: [] }; setData(p => ({ ...p, commonObjects: { ...p.commonObjects, aqlLevels: [...(p.commonObjects?.aqlLevels || []), aql] } })); setSelectedCommonId(id); setCommonPath({ type: 'aqlLevel', id }); showToast('AQL Level created'); }, [showToast]);
@@ -271,6 +373,123 @@ export default function HiQCProductManager() {
   const updateLotSizeDetail = useCallback((ilId, lsdId, u) => setData(p => ({ ...p, commonObjects: { ...p.commonObjects, inspectionLevels: p.commonObjects.inspectionLevels.map(i => i.id === ilId ? { ...i, isModified: true, lotSizeDetails: i.lotSizeDetails.map(l => l.id === lsdId ? { ...l, ...u } : l) } : i) } })), []);
   const deleteLotSizeDetail = useCallback((ilId, lsdId) => { setData(p => ({ ...p, commonObjects: { ...p.commonObjects, inspectionLevels: p.commonObjects.inspectionLevels.map(i => i.id === ilId ? { ...i, isModified: true, lotSizeDetails: i.lotSizeDetails.filter(l => l.id !== lsdId) } : i) } })); if (commonPath?.lsdId === lsdId) setCommonPath({ type: 'inspectionLevel', id: ilId }); }, [commonPath]);
 
+  // Copy functions for sub-items
+  const copyDCD = useCallback((pid, dcdId) => {
+    const prod = data.products.find(p => p.id === pid);
+    const source = prod?.dataCollectionDefs?.find(d => d.id === dcdId);
+    if (!source) return;
+    const newId = generateId();
+    let c = (prod.dataCollectionDefs?.length || 0) + 1;
+    let nm = `${source.name}-COPY`;
+    while (prod.dataCollectionDefs?.some(d => d.name === nm)) { nm = `${source.name}-COPY${c++}`; }
+    const copiedDPs = (source.dataPoints || []).map(dp => ({ ...dp, id: generateId(), isModified: true }));
+    const newDCD = { ...source, id: newId, name: nm, isModified: true, dataPoints: copiedDPs };
+    setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: [...pr.dataCollectionDefs, newDCD] } : pr) }));
+    setSelectedPath({ type: 'dcd', productId: pid, dcdId: newId });
+    setExpandedNodes(p => ({ ...p, [newId]: true }));
+    showToast(`Copied ${source.name}`);
+  }, [data.products, showToast]);
+
+  const copyDP = useCallback((pid, dcdId, dpId) => {
+    const prod = data.products.find(p => p.id === pid);
+    const dcd = prod?.dataCollectionDefs?.find(d => d.id === dcdId);
+    const source = dcd?.dataPoints?.find(dp => dp.id === dpId);
+    if (!source) return;
+    const newId = generateId();
+    const newDP = { ...source, id: newId, name: `${source.name || 'DP'}-COPY`, columnPosition: (dcd.dataPoints?.length || 0) + 1, isModified: true };
+    setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, dataCollectionDefs: pr.dataCollectionDefs.map(d => d.id === dcdId ? { ...d, isModified: true, dataPoints: [...d.dataPoints, newDP] } : d) } : pr) }));
+    setSelectedPath({ type: 'dataPoint', productId: pid, dcdId, dpId: newId });
+    showToast(`Copied ${source.name || 'Data Point'}`);
+  }, [data.products, showToast]);
+
+  const copySP = useCallback((pid, spId) => {
+    const prod = data.products.find(p => p.id === pid);
+    const source = prod?.samplingPlans?.find(s => s.id === spId);
+    if (!source) return;
+    const newId = generateId();
+    let nm = `${source.name}-COPY`;
+    while (prod.samplingPlans?.some(s => s.name === nm)) { nm = `${source.name}-COPY${(prod.samplingPlans?.length || 0) + 1}`; }
+    const copiedSTs = (source.sampleTests || []).map(st => ({
+      ...st, id: generateId(), isModified: true,
+      sampleDataPoints: (st.sampleDataPoints || []).map(sdp => ({ ...sdp, id: generateId(), isModified: true }))
+    }));
+    const newSP = { ...source, id: newId, name: nm, isModified: true, sampleTests: copiedSTs };
+    setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: [...pr.samplingPlans, newSP] } : pr) }));
+    setSelectedPath({ type: 'samplingPlan', productId: pid, spId: newId });
+    setExpandedNodes(p => ({ ...p, [newId]: true }));
+    showToast(`Copied ${source.name}`);
+  }, [data.products, showToast]);
+
+  const copySampleTest = useCallback((pid, spId, stId) => {
+    const prod = data.products.find(p => p.id === pid);
+    const sp = prod?.samplingPlans?.find(s => s.id === spId);
+    const source = sp?.sampleTests?.find(st => st.id === stId);
+    if (!source) return;
+    const newId = generateId();
+    const copiedSDPs = (source.sampleDataPoints || []).map(sdp => ({ ...sdp, id: generateId(), isModified: true }));
+    const newST = { ...source, id: newId, name: `${source.name || 'Test'}-COPY`, isModified: true, sampleDataPoints: copiedSDPs };
+    setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.map(s => s.id === spId ? { ...s, isModified: true, sampleTests: [...(s.sampleTests || []), newST] } : s) } : pr) }));
+    setSelectedPath({ type: 'sampleTest', productId: pid, spId, stId: newId });
+    setExpandedNodes(p => ({ ...p, [newId]: true }));
+    showToast(`Copied ${source.name || 'Sample Test'}`);
+  }, [data.products, showToast]);
+
+  const copySampleDP = useCallback((pid, spId, stId, sdpId) => {
+    const prod = data.products.find(p => p.id === pid);
+    const sp = prod?.samplingPlans?.find(s => s.id === spId);
+    const st = sp?.sampleTests?.find(t => t.id === stId);
+    const source = st?.sampleDataPoints?.find(sdp => sdp.id === sdpId);
+    if (!source) return;
+    const newId = generateId();
+    const newSDP = { ...source, id: newId, name: `${source.name || 'SDP'}-COPY`, isModified: true };
+    setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, samplingPlans: pr.samplingPlans.map(s => s.id === spId ? { ...s, sampleTests: (s.sampleTests || []).map(t => t.id === stId ? { ...t, isModified: true, sampleDataPoints: [...(t.sampleDataPoints || []), newSDP] } : t) } : s) } : pr) }));
+    setSelectedPath({ type: 'sampleDataPoint', productId: pid, spId, stId, sdpId: newId });
+    showToast(`Copied ${source.name || 'Sample Data Point'}`);
+  }, [data.products, showToast]);
+
+  const copyTaskItem = useCallback((pid, tlId, tiId) => {
+    const prod = data.products.find(p => p.id === pid);
+    const tl = prod?.electronicProcedure?.taskLists?.find(t => t.id === tlId);
+    const source = tl?.taskItems?.find(ti => ti.id === tiId);
+    if (!source) return;
+    const newId = generateId();
+    const newTI = { ...source, id: newId, name: `${source.name || 'Task'}-COPY`, sequence: (tl.taskItems?.length || 0) + 1, isModified: true };
+    setData(p => ({ ...p, products: p.products.map(pr => pr.id === pid ? { ...pr, isModified: true, electronicProcedure: { ...pr.electronicProcedure, taskLists: pr.electronicProcedure.taskLists.map(t => t.id === tlId ? { ...t, isModified: true, taskItems: [...(t.taskItems || []), newTI] } : t) } } : pr) }));
+    setSelectedPath({ type: 'taskItem', productId: pid, tlId, tiId: newId });
+    showToast(`Copied ${source.name || 'Task Item'}`);
+  }, [data.products, showToast]);
+
+  // Copy functions for Common Objects
+  const copyAQLLevel = useCallback((aqlId) => {
+    const source = data.commonObjects?.aqlLevels?.find(a => a.id === aqlId);
+    if (!source) return;
+    const newId = generateId();
+    let nm = `${source.name}-COPY`;
+    while (data.commonObjects?.aqlLevels?.some(a => a.name === nm)) { nm = `${source.name}-COPY${(data.commonObjects?.aqlLevels?.length || 0) + 1}`; }
+    const copiedSSDs = (source.sampleSizeDetails || []).map(ssd => ({ ...ssd, id: generateId() }));
+    const newAQL = { ...source, id: newId, name: nm, isModified: true, sampleSizeDetails: copiedSSDs };
+    setData(p => ({ ...p, commonObjects: { ...p.commonObjects, aqlLevels: [...(p.commonObjects?.aqlLevels || []), newAQL] } }));
+    setSelectedCommonId(newId);
+    setCommonPath({ type: 'aqlLevel', id: newId });
+    setExpandedNodes(p => ({ ...p, [newId]: true }));
+    showToast(`Copied ${source.name}`);
+  }, [data.commonObjects, showToast]);
+
+  const copyInspectionLevel = useCallback((ilId) => {
+    const source = data.commonObjects?.inspectionLevels?.find(i => i.id === ilId);
+    if (!source) return;
+    const newId = generateId();
+    let nm = `${source.name}-COPY`;
+    while (data.commonObjects?.inspectionLevels?.some(i => i.name === nm)) { nm = `${source.name}-COPY${(data.commonObjects?.inspectionLevels?.length || 0) + 1}`; }
+    const copiedLSDs = (source.lotSizeDetails || []).map(lsd => ({ ...lsd, id: generateId() }));
+    const newIL = { ...source, id: newId, name: nm, isModified: true, lotSizeDetails: copiedLSDs };
+    setData(p => ({ ...p, commonObjects: { ...p.commonObjects, inspectionLevels: [...(p.commonObjects?.inspectionLevels || []), newIL] } }));
+    setSelectedCommonId(newId);
+    setCommonPath({ type: 'inspectionLevel', id: newId });
+    setExpandedNodes(p => ({ ...p, [newId]: true }));
+    showToast(`Copied ${source.name}`);
+  }, [data.commonObjects, showToast]);
+
   const selectedCommonObject = useMemo(() => {
     if (!selectedCommonId) return null;
     if (selectedCommonType === 'aqlLevels') return data.commonObjects?.aqlLevels?.find(a => a.id === selectedCommonId);
@@ -279,17 +498,59 @@ export default function HiQCProductManager() {
   }, [data.commonObjects, selectedCommonId, selectedCommonType]);
 
   const boolStr = v => v ? 'TRUE' : 'FALSE';
-  const handleExport = useCallback(() => {
-    const modified = data.products.filter(p => p.isModified);
-    const modifiedAQL = (data.commonObjects?.aqlLevels || []).filter(a => a.isModified);
-    const modifiedIL = (data.commonObjects?.inspectionLevels || []).filter(i => i.isModified);
+  const [showExportDialog, setShowExportDialog] = useState(false);
+  const [exportReview, setExportReview] = useState({ open: false, exportAll: false, items: null });
+  
+  // Build export review summary
+  const buildExportSummary = useCallback((exportAll) => {
+    const productsToExport = exportAll ? data.products : data.products.filter(p => p.isModified);
+    const aqlToExport = exportAll ? (data.commonObjects?.aqlLevels || []) : (data.commonObjects?.aqlLevels || []).filter(a => a.isModified);
+    const ilToExport = exportAll ? (data.commonObjects?.inspectionLevels || []) : (data.commonObjects?.inspectionLevels || []).filter(i => i.isModified);
     
-    if (!modified.length && !modifiedAQL.length && !modifiedIL.length) { showToast('No modified items', 'error'); return; }
+    const items = { products: [], eps: [], taskLists: [], dcds: [], samplingPlans: [], aqlLevels: [], inspectionLevels: [] };
+    
+    productsToExport.forEach(prod => {
+      const epRev = prod.electronicProcedure?.revision || '1';
+      items.products.push({ name: prod.name, rev: prod.revision });
+      items.eps.push({ name: `${prod.name}-EP01`, rev: epRev });
+      prod.electronicProcedure?.taskLists?.forEach(tl => {
+        items.taskLists.push({ name: tl.name, rev: getTaskListRevision(tl.name, epRev) });
+      });
+      prod.dataCollectionDefs?.forEach(dcd => {
+        items.dcds.push({ name: dcd.name, rev: epRev });
+      });
+      prod.samplingPlans?.forEach(sp => {
+        items.samplingPlans.push({ name: sp.name, rev: epRev });
+      });
+    });
+    
+    aqlToExport.forEach(aql => items.aqlLevels.push({ name: aql.name }));
+    ilToExport.forEach(il => items.inspectionLevels.push({ name: il.name }));
+    
+    return items;
+  }, [data.products, data.commonObjects]);
+  
+  const handleExportReview = useCallback((exportAll) => {
+    const items = buildExportSummary(exportAll);
+    const hasItems = items.products.length || items.aqlLevels.length || items.inspectionLevels.length;
+    if (!hasItems) { showToast('No items to export', 'error'); return; }
+    setShowExportDialog(false);
+    setExportReview({ open: true, exportAll, items });
+  }, [buildExportSummary, showToast]);
+  
+  const handleExportConfirm = useCallback(() => {
+    const exportAll = exportReview.exportAll;
+    setExportReview({ open: false, exportAll: false, items: null });
+    
+    const productsToExport = exportAll ? data.products : data.products.filter(p => p.isModified);
+    const aqlToExport = exportAll ? (data.commonObjects?.aqlLevels || []) : (data.commonObjects?.aqlLevels || []).filter(a => a.isModified);
+    const ilToExport = exportAll ? (data.commonObjects?.inspectionLevels || []) : (data.commonObjects?.inspectionLevels || []).filter(i => i.isModified);
+    
     const wb = XLSX.utils.book_new();
-    const productRows = [], epRows = [], tlRows = [], tiRows = [], dcdRows = [], dpRows = [], spRows = [];
+    const productRows = [], epRows = [], tlRows = [], tiRows = [], dcdRows = [], dpRows = [], spRows = [], stRows = [], sdpRows = [];
     const aqlRows = [], ssdRows = [], ilRows = [], lsdRows = [];
     
-    modified.forEach(prod => {
+    productsToExport.forEach(prod => {
       const epName = `${prod.name}-EP01`, epRev = prod.electronicProcedure?.revision || '1', prodRev = `${prod.name}:${prod.revision}`;
       productRows.push({ Execute: 'UPDATE', 'Product Name': prod.name, Revision: prod.revision, Description: prod.description, 'Product Type': prod.productType, 'Product Family': prod.productFamily, 'e-Procedure': epName, 'e-Procedure Rev': epRev });
       prod.electronicProcedure?.taskLists?.forEach(tl => {
@@ -306,19 +567,25 @@ export default function HiQCProductManager() {
         dcdRows.push({ 'Product:Rev': prodRev, Name: dcd.name, Revision: epRev, 'Is ROR?': boolStr(dcd.isROR), 'Display Limits': boolStr(dcd.displayLimits) });
         dcd.dataPoints?.forEach(dp => { dpRows.push({ 'UDCD:Rev': `${dcd.name}:${epRev}`, 'Data Point Name': dp.name, 'Row': dp.rowPosition, 'Column': dp.columnPosition, Required: boolStr(dp.required), 'Data Point Type': dp.dataPointType, 'Data Type': dp.dataPointType === 'Value Data Point' ? dp.dataType : '', UoM: dp.uom, 'Default': dp.defaultValue, 'Read Only': boolStr(dp.isReadOnly), 'Boolean True': dp.dataType === 'Boolean' ? dp.booleanTrue : '', 'Boolean False': dp.dataType === 'Boolean' ? dp.booleanFalse : '', 'Lower Limit': dp.lowerLimit, 'Upper Limit': dp.upperLimit, 'Limit Override': boolStr(dp.limitOverrideAllowed), 'Map to Attribute': boolStr(dp.mapToAttribute), 'Attribute Name': dp.attributeName }); });
       });
-      prod.samplingPlans?.forEach(sp => { spRows.push({ 'Product:Rev': prodRev, Name: sp.name, Revision: epRev, 'Is ROR?': boolStr(sp.isROR), Spec: sp.spec }); });
+      prod.samplingPlans?.forEach(sp => { 
+        spRows.push({ 'Product:Rev': prodRev, Name: sp.name, Revision: epRev, 'Is ROR?': boolStr(sp.isROR), Spec: sp.spec, 'Sample Size Based On Start Qty': boolStr(sp.sampleSizeBasedOnStartQty) });
+        sp.sampleTests?.forEach(st => {
+          stRows.push({ 'SamplingPlan:Rev': `${sp.name}:${epRev}`, Name: st.name, Description: st.description, Instruction: st.instruction, 'Sample Type': st.sampleType, 'AQL Reject Reasons Group': st.aqlRejectReasonsGroup });
+          st.sampleDataPoints?.forEach(sdp => {
+            sdpRows.push({ 'SampleTest': st.name, 'SamplingPlan:Rev': `${sp.name}:${epRev}`, Name: sdp.name, Description: sdp.description, 'Data Type': sdp.dataType, UoM: sdp.uom, 'Show Limits': boolStr(sdp.showLimits), 'Lower Limit': sdp.lowerLimit, 'Upper Limit': sdp.upperLimit, 'Default Value': sdp.defaultValue });
+          });
+        });
+      });
     });
     
-    // Export AQL Levels
-    modifiedAQL.forEach(aql => {
+    aqlToExport.forEach(aql => {
       aqlRows.push({ Name: aql.name, Description: aql.description });
       aql.sampleSizeDetails?.forEach(ssd => {
         ssdRows.push({ 'AQL Level': aql.name, 'Sample Size Code': ssd.sampleSizeCode, 'Sample Size': ssd.sampleSize, 'Rejection Number': ssd.rejectionNumber });
       });
     });
     
-    // Export Inspection Levels
-    modifiedIL.forEach(il => {
+    ilToExport.forEach(il => {
       ilRows.push({ Name: il.name, Description: il.description });
       il.lotSizeDetails?.forEach(lsd => {
         lsdRows.push({ 'Inspection Level': il.name, 'Min Qty': lsd.minQty, 'Max Qty': lsd.maxQty, 'Sample Size Code': lsd.sampleSizeCode });
@@ -329,20 +596,26 @@ export default function HiQCProductManager() {
     if (epRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(epRows), 'ElectronicProcedure');
     if (tlRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tlRows), 'TaskList');
     if (tiRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tiRows), 'TaskItems');
-    if (dcdRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dcdRows), 'UserDataCollectionDef');
+    if (dcdRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dcdRows), 'DataCollectionDef');
     if (dpRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(dpRows), 'DataPoints');
     if (spRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(spRows), 'SamplingPlan');
+    if (stRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(stRows), 'SampleTest');
+    if (sdpRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sdpRows), 'SampleDataPoint');
     if (aqlRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(aqlRows), 'AQLLevel');
-    if (ssdRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ssdRows), 'SampleSizeDetails');
+    if (ssdRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ssdRows), 'SampleSizeDetail');
     if (ilRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(ilRows), 'InspectionLevel');
-    if (lsdRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lsdRows), 'LotSizeDetails');
-    XLSX.writeFile(wb, `IQC_Export_${new Date().toISOString().slice(0,10)}.xlsx`);
-    const parts = [];
-    if (modified.length) parts.push(`${modified.length} product(s)`);
-    if (modifiedAQL.length) parts.push(`${modifiedAQL.length} AQL Level(s)`);
-    if (modifiedIL.length) parts.push(`${modifiedIL.length} Inspection Level(s)`);
-    clearModifiedFlags(); showToast(`Exported ${parts.join(', ')} to .xlsx`);
-  }, [data.products, data.commonObjects, clearModifiedFlags, showToast]);
+    if (lsdRows.length) XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lsdRows), 'LotSizeDetail');
+    
+    const filename = exportAll ? `IQC_Export_ALL_${new Date().toISOString().slice(0, 10)}.xlsx` : `IQC_Export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    XLSX.writeFile(wb, filename);
+    if (!exportAll) clearModifiedFlags();
+    showToast(`Exported ${productsToExport.length} products, ${aqlToExport.length} AQL Levels, ${ilToExport.length} Inspection Levels`);
+  }, [exportReview, data.products, data.commonObjects, clearModifiedFlags, showToast]);
+  
+  // Legacy handleExport kept for compatibility but now unused
+  const handleExport = useCallback((exportAll = false) => {
+    handleExportReview(exportAll);
+  }, [handleExportReview]);
 
   const fileInputRef = useRef(null);
   const parseBool = v => v === 'TRUE' || v === true || v === 'true';
@@ -532,7 +805,20 @@ export default function HiQCProductManager() {
     e.target.value = '';
   }, [data.products, showToast]);
 
-  const getSelectedItem = useCallback(() => { if (!selectedPath || !selectedProduct) return null; const { type, tlId, tiId, dcdId, dpId, spId } = selectedPath; if (type === 'product') return { type, data: selectedProduct }; if (type === 'ep') return { type, data: selectedProduct.electronicProcedure }; if (type === 'taskList') return { type, data: selectedProduct.electronicProcedure?.taskLists?.find(t => t.id === tlId), parentEP: selectedProduct.electronicProcedure }; if (type === 'taskItem') { const tl = selectedProduct.electronicProcedure?.taskLists?.find(t => t.id === tlId); return { type, data: tl?.taskItems?.find(t => t.id === tiId), parentTL: tl }; } if (type === 'dcd') return { type, data: selectedProduct.dataCollectionDefs?.find(d => d.id === dcdId) }; if (type === 'dataPoint') { const dcd = selectedProduct.dataCollectionDefs?.find(d => d.id === dcdId); return { type, data: dcd?.dataPoints?.find(d => d.id === dpId), parentDCD: dcd }; } if (type === 'samplingPlan') return { type, data: selectedProduct.samplingPlans?.find(s => s.id === spId) }; return null; }, [selectedPath, selectedProduct]);
+  const getSelectedItem = useCallback(() => { 
+    if (!selectedPath || !selectedProduct) return null; 
+    const { type, tlId, tiId, dcdId, dpId, spId, stId, sdpId } = selectedPath; 
+    if (type === 'product') return { type, data: selectedProduct }; 
+    if (type === 'ep') return { type, data: selectedProduct.electronicProcedure }; 
+    if (type === 'taskList') return { type, data: selectedProduct.electronicProcedure?.taskLists?.find(t => t.id === tlId), parentEP: selectedProduct.electronicProcedure }; 
+    if (type === 'taskItem') { const tl = selectedProduct.electronicProcedure?.taskLists?.find(t => t.id === tlId); return { type, data: tl?.taskItems?.find(t => t.id === tiId), parentTL: tl }; } 
+    if (type === 'dcd') return { type, data: selectedProduct.dataCollectionDefs?.find(d => d.id === dcdId) }; 
+    if (type === 'dataPoint') { const dcd = selectedProduct.dataCollectionDefs?.find(d => d.id === dcdId); return { type, data: dcd?.dataPoints?.find(d => d.id === dpId), parentDCD: dcd }; } 
+    if (type === 'samplingPlan') return { type, data: selectedProduct.samplingPlans?.find(s => s.id === spId) }; 
+    if (type === 'sampleTest') { const sp = selectedProduct.samplingPlans?.find(s => s.id === spId); return { type, data: sp?.sampleTests?.find(st => st.id === stId), parentSP: sp }; }
+    if (type === 'sampleDataPoint') { const sp = selectedProduct.samplingPlans?.find(s => s.id === spId); const st = sp?.sampleTests?.find(t => t.id === stId); return { type, data: st?.sampleDataPoints?.find(sdp => sdp.id === sdpId), parentST: st, parentSP: sp }; }
+    return null; 
+  }, [selectedPath, selectedProduct]);
 
   const selectedItem = getSelectedItem();
   const epName = selectedProduct ? `${selectedProduct.name}-EP01` : '';
@@ -562,8 +848,10 @@ export default function HiQCProductManager() {
   const renderTaskItemForm = () => { const ti = selectedItem?.data, tl = selectedItem?.parentTL; if (!ti || !tl) return null; const usedDcdIds = new Set(); selectedProduct.electronicProcedure?.taskLists?.forEach(taskList => { taskList.taskItems?.forEach(item => { if (item.dataCollectionDefId && item.id !== ti.id) usedDcdIds.add(item.dataCollectionDefId); }); }); const dcdOpts = selectedProduct.dataCollectionDefs?.map(d => ({ value: d.id, label: `${d.name}:${epRevision}`, disabled: usedDcdIds.has(d.id) })) || []; const spOpts = selectedProduct.samplingPlans?.map(s => ({ value: s.id, label: `${s.name}:${epRevision}` })) || []; const showDCD = ti.taskItemType === 'InstructionTask' && (ti.instructionType === 'DataCollection' || ti.instructionType === 'Computation'); return (<div className="space-y-4"><div className="grid grid-cols-2 gap-4"><UnderlineInput label="Name" value={ti.name} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { name: v })} required maxLength={30} /><FormInput label="Sequence" value={ti.sequence} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { sequence: parseInt(v) || 1 })} type="number" /></div><UnderlineTextarea label="Instruction" value={ti.instruction} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { instruction: v })} rows={2} /><div className="grid grid-cols-2 gap-4"><FormSelect label="Task Item Type" value={ti.taskItemType} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { taskItemType: v })} options={taskItemTypes} /><FormSelect label="Task Type" value={ti.taskType} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { taskType: v })} options={taskTypes} /></div>{ti.taskItemType === 'InstructionTask' && <FormSelect label="Instruction Type" value={ti.instructionType} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { instructionType: v })} options={instructionTypes} />}{ti.taskItemType === 'TransactionTask' && <div className="grid grid-cols-2 gap-4"><FormSelect label="Transaction Page" value={ti.transactionPage} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { transactionPage: v })} options={data.config.transactionPages} /><FormSelect label="Sampling Plan" value={ti.samplingPlanId} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { samplingPlanId: v })} options={spOpts} /></div>}{ti.taskItemType === 'ComputationTask' && <FormSelect label="Computation" value={ti.computation} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { computation: v })} options={data.config.computations} />}<div className="grid grid-cols-2 gap-4"><FormSelect label="E-Sig Requirement" value={ti.eSigRequirement} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { eSigRequirement: v })} options={data.config.eSigRequirements.map(e => ({ value: e, label: e }))} /><FormSelect label="Training Req Group" value={ti.trainingRequirementGroup} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { trainingRequirementGroup: v })} options={data.config.trainingRequirementGroups.map(t => ({ value: t, label: t }))} /></div><div className="grid grid-cols-3 gap-4"><FormInput label="Min Iterations" value={ti.minIterations} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { minIterations: parseInt(v) || 0 })} type="number" /><FormInput label="Max Iterations" value={ti.maxIterations} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { maxIterations: parseInt(v) || 0 })} type="number" /><div className="pt-6"><FormCheckbox label="Advance to Next" checked={ti.advanceToNext} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { advanceToNext: v })} /></div></div>{showDCD && <FormSelectWithDisabled label="Data Collection Def" value={ti.dataCollectionDefId} onChange={v => updateTaskItem(selectedProduct.id, selectedPath.tlId, selectedPath.tiId, { dataCollectionDefId: v })} options={dcdOpts} required={ti.instructionType === 'DataCollection'} />}</div>); };
   const renderDCDForm = () => { const dcd = selectedItem?.data; if (!dcd) return null; return (<div className="space-y-4"><div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-sm text-amber-300">Revision inherited from EP: {epRevision}</div><div className="grid grid-cols-2 gap-4"><FormInput label="Name" value={dcd.name} onChange={v => updateDCD(selectedProduct.id, selectedPath.dcdId, { name: v })} required /><FormInput label="Revision" value={epRevision} disabled /></div><FormTextarea label="Description" value={dcd.description} onChange={v => updateDCD(selectedProduct.id, selectedPath.dcdId, { description: v })} /><div className="grid grid-cols-2 gap-4"><FormCheckbox label="Is ROR" checked={dcd.isROR} onChange={v => updateDCD(selectedProduct.id, selectedPath.dcdId, { isROR: v })} /><FormCheckbox label="Display Limits" checked={dcd.displayLimits} onChange={v => updateDCD(selectedProduct.id, selectedPath.dcdId, { displayLimits: v })} /></div></div>); };
   const renderDPForm = () => { const dp = selectedItem?.data, dcd = selectedItem?.parentDCD; if (!dp || !dcd) return null; const isVal = dp.dataPointType === 'Value Data Point'; const isObj = dp.dataPointType === 'Object Data Point'; const isBool = isVal && dp.dataType === 'Boolean'; const showLimits = isVal && ['Integer', 'Float', 'String', 'Decimal'].includes(dp.dataType); return (<div className="space-y-4"><div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-sm text-amber-300">Part of: {dcd.name}</div><UnderlineInput label="Name" value={dp.name} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { name: v })} required maxLength={30} /><div className="grid grid-cols-3 gap-4"><FormInput label="Row" value={dp.rowPosition} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { rowPosition: parseInt(v) || 1 })} type="number" /><FormInput label="Column" value={dp.columnPosition} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { columnPosition: parseInt(v) || 1 })} type="number" /><div className="pt-6"><FormCheckbox label="Required" checked={dp.required} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { required: v })} /></div></div><FormSelect label="Data Point Type" value={dp.dataPointType} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { dataPointType: v, dataType: v === 'Value Data Point' ? 'String' : '' })} options={dataPointTypes} />{isVal && <><div className="grid grid-cols-2 gap-4"><FormSelect label="Data Type" value={dp.dataType} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { dataType: v, booleanTrue: v === 'Boolean' ? 'Yes' : '', booleanFalse: v === 'Boolean' ? 'No' : '' })} options={valueDataTypes} /><FormSelect label="Unit of Measure" value={dp.uom} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { uom: v })} options={data.config.unitsOfMeasure} /></div><div className="grid grid-cols-2 gap-4"><FormInput label="Default Value" value={dp.defaultValue} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { defaultValue: v })} /><div className="pt-6"><FormCheckbox label="Read Only" checked={dp.isReadOnly} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { isReadOnly: v })} /></div></div>{isBool && <div className="grid grid-cols-2 gap-4"><FormInput label="Boolean True Label" value={dp.booleanTrue} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { booleanTrue: v })} placeholder="Yes, Pass, True" /><FormInput label="Boolean False Label" value={dp.booleanFalse} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { booleanFalse: v })} placeholder="No, Fail, False" /></div>}{showLimits && <div className="grid grid-cols-2 gap-4"><FormInput label="Lower Limit" value={dp.lowerLimit} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { lowerLimit: v })} /><FormInput label="Upper Limit" value={dp.upperLimit} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { upperLimit: v })} /></div>}<div className="grid grid-cols-2 gap-4"><FormCheckbox label="Limit Override Allowed" checked={dp.limitOverrideAllowed} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { limitOverrideAllowed: v })} /><FormCheckbox label="Map to Container Attribute" checked={dp.mapToAttribute} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { mapToAttribute: v, attributeName: v ? dp.name : '' })} /></div>{dp.mapToAttribute && <FormInput label="Attribute Name" value={dp.attributeName} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { attributeName: v })} />}</>}{isObj && <div className="grid grid-cols-3 gap-4"><FormSelect label="Display Mode" value={dp.displayMode} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { displayMode: v })} options={displayModes} /><FormSelect label="Object Type" value={dp.objectType} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { objectType: v })} options={data.config.objectTypes} /><FormSelect label="Selection Type" value={dp.selectionValueType} onChange={v => updateDP(selectedProduct.id, selectedPath.dcdId, selectedPath.dpId, { selectionValueType: v })} options={selectionValueTypes} /></div>}</div>); };
-  const renderSPForm = () => { const sp = selectedItem?.data; if (!sp) return null; return (<div className="space-y-4"><div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-sm text-emerald-300">Revision inherited from EP: {epRevision}</div><div className="grid grid-cols-2 gap-4"><FormInput label="Name" value={sp.name} onChange={v => updateSP(selectedProduct.id, selectedPath.spId, { name: v })} required /><FormInput label="Revision" value={epRevision} disabled /></div><FormTextarea label="Description" value={sp.description} onChange={v => updateSP(selectedProduct.id, selectedPath.spId, { description: v })} /><div className="grid grid-cols-2 gap-4"><FormCheckbox label="Is ROR" checked={sp.isROR} onChange={v => updateSP(selectedProduct.id, selectedPath.spId, { isROR: v })} /><FormInput label="Spec" value={sp.spec} onChange={v => updateSP(selectedProduct.id, selectedPath.spId, { spec: v })} /></div></div>); };
-  const renderDetail = () => { if (!selectedItem) return <div className="flex flex-col items-center justify-center h-full p-8"><FolderTree className="w-16 h-16 text-slate-500 mb-4" /><h3 className="text-lg font-semibold text-white">Select an Item</h3></div>; const forms = { product: renderProductForm, ep: renderEPForm, taskList: renderTaskListForm, taskItem: renderTaskItemForm, dcd: renderDCDForm, dataPoint: renderDPForm, samplingPlan: renderSPForm }; const titles = { product: 'Product', ep: 'Electronic Procedure', taskList: 'Task List', taskItem: 'Task Item', dcd: 'Data Collection Def', dataPoint: 'Data Point', samplingPlan: 'Sampling Plan' }; return <div><h3 className="text-lg font-semibold text-white mb-4">{titles[selectedItem.type]}</h3>{forms[selectedItem.type]?.()}</div>; };
+  const renderSPForm = () => { const sp = selectedItem?.data; if (!sp) return null; return (<div className="space-y-4"><div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-sm text-emerald-300">Revision inherited from EP: {epRevision}</div><div className="grid grid-cols-2 gap-4"><FormInput label="Name" value={sp.name} onChange={v => updateSP(selectedProduct.id, selectedPath.spId, { name: v })} required /><FormInput label="Revision" value={epRevision} disabled /></div><FormTextarea label="Description" value={sp.description} onChange={v => updateSP(selectedProduct.id, selectedPath.spId, { description: v })} /><div className="grid grid-cols-2 gap-4"><FormCheckbox label="Is ROR" checked={sp.isROR} onChange={v => updateSP(selectedProduct.id, selectedPath.spId, { isROR: v })} /><FormInput label="Spec" value={sp.spec} onChange={v => updateSP(selectedProduct.id, selectedPath.spId, { spec: v })} /></div><FormCheckbox label="Sample Size Based on Start Qty" checked={sp.sampleSizeBasedOnStartQty !== false} onChange={v => updateSP(selectedProduct.id, selectedPath.spId, { sampleSizeBasedOnStartQty: v })} /></div>); };
+  const renderSampleTestForm = () => { const st = selectedItem?.data, sp = selectedItem?.parentSP; if (!st || !sp) return null; return (<div className="space-y-4"><div className="p-3 bg-cyan-500/10 border border-cyan-500/30 rounded-xl text-sm text-cyan-300">Part of Sampling Plan: {sp.name} (Revision: {epRevision})</div><FormInput label="Name" value={st.name} onChange={v => updateSampleTest(selectedProduct.id, selectedPath.spId, selectedPath.stId, { name: v })} required maxLength={30} /><FormTextarea label="Description" value={st.description} onChange={v => updateSampleTest(selectedProduct.id, selectedPath.spId, selectedPath.stId, { description: v })} /><FormTextarea label="Instructions" value={st.instruction} onChange={v => updateSampleTest(selectedProduct.id, selectedPath.spId, selectedPath.stId, { instruction: v })} rows={2} /><FormSelect label="Sample Type" value={st.sampleType} onChange={v => updateSampleTest(selectedProduct.id, selectedPath.spId, selectedPath.stId, { sampleType: v })} options={sampleTypes} required />{st.sampleType === 'Counted' && <FormSelect label="AQL Reject Reasons Group" value={st.aqlRejectReasonsGroup} onChange={v => updateSampleTest(selectedProduct.id, selectedPath.spId, selectedPath.stId, { aqlRejectReasonsGroup: v })} options={data.config.aqlRejectReasonsGroups?.map(g => ({ value: g, label: g })) || []} />}</div>); };
+  const renderSampleDPForm = () => { const sdp = selectedItem?.data, st = selectedItem?.parentST, sp = selectedItem?.parentSP; if (!sdp || !st || !sp) return null; const isBool = sdp.dataType === 'Boolean'; return (<div className="space-y-4"><div className="p-3 bg-pink-500/10 border border-pink-500/30 rounded-xl text-sm text-pink-300">Part of Sample Test: {st.name} (Sampling Plan: {sp.name}:{epRevision})</div><FormInput label="Name" value={sdp.name} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { name: v })} required maxLength={30} /><FormTextarea label="Description" value={sdp.description} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { description: v })} /><div className="grid grid-cols-2 gap-4"><FormSelect label="Data Type" value={sdp.dataType} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { dataType: v })} options={sampleDataTypes} required /><FormSelect label="UOM" value={sdp.uom} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { uom: v })} options={data.config.unitsOfMeasure?.map(u => ({ value: u, label: u })) || []} /></div><FormCheckbox label="Show Limits" checked={sdp.showLimits !== false} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { showLimits: v })} /><div className="grid grid-cols-3 gap-4">{isBool ? <><AlphabetInput label="Lower Limit" value={sdp.lowerLimit} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { lowerLimit: v })} /><AlphabetInput label="Upper Limit" value={sdp.upperLimit} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { upperLimit: v })} /><AlphabetInput label="Default Value" value={sdp.defaultValue} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { defaultValue: v })} /></> : <><FormInput label="Lower Limit" value={sdp.lowerLimit} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { lowerLimit: v })} type="number" /><FormInput label="Upper Limit" value={sdp.upperLimit} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { upperLimit: v })} type="number" /><FormInput label="Default Value" value={sdp.defaultValue} onChange={v => updateSampleDP(selectedProduct.id, selectedPath.spId, selectedPath.stId, selectedPath.sdpId, { defaultValue: v })} type="number" /></>}</div></div>); };
+  const renderDetail = () => { if (!selectedItem) return <div className="flex flex-col items-center justify-center h-full p-8"><FolderTree className="w-16 h-16 text-slate-500 mb-4" /><h3 className="text-lg font-semibold text-white">Select an Item</h3></div>; const forms = { product: renderProductForm, ep: renderEPForm, taskList: renderTaskListForm, taskItem: renderTaskItemForm, dcd: renderDCDForm, dataPoint: renderDPForm, samplingPlan: renderSPForm, sampleTest: renderSampleTestForm, sampleDataPoint: renderSampleDPForm }; const titles = { product: 'Product', ep: 'Electronic Procedure', taskList: 'Task List', taskItem: 'Task Item', dcd: 'Data Collection Def', dataPoint: 'Data Point', samplingPlan: 'Sampling Plan', sampleTest: 'Sample Test', sampleDataPoint: 'Sample Data Point' }; return <div><h3 className="text-lg font-semibold text-white mb-4">{titles[selectedItem.type]}</h3>{forms[selectedItem.type]?.()}</div>; };
 
   const renderAQLLevelForm = () => {
     if (!selectedCommonObject || commonPath?.type !== 'aqlLevel') return null;
@@ -619,7 +907,7 @@ export default function HiQCProductManager() {
     if (commonPath.type === 'inspectionLevel') return <div><h3 className="text-lg font-semibold text-white mb-4">Inspection Level</h3>{renderInspectionLevelForm()}</div>;
     return null;
   };
-  const renderSettings = () => (<div className="space-y-6"><div className="flex items-center justify-between"><h2 className="text-xl font-bold text-white">Settings</h2><button onClick={handleLockSettings} className="flex items-center gap-2 px-4 py-2 bg-slate-700/50 hover:bg-slate-600/50 text-slate-300 rounded-lg text-sm"><Lock className="w-4 h-4" />Lock Settings</button></div><div className="p-4 bg-slate-700/30 rounded-xl"><h3 className="text-sm font-semibold text-white mb-3">Change Password</h3><div className="grid grid-cols-3 gap-3"><input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} placeholder="New password" className="px-3 py-2 bg-slate-900/50 border border-slate-600/50 rounded-lg text-white text-sm" /><input type="password" value={confirmPw} onChange={e => setConfirmPw(e.target.value)} placeholder="Confirm" className="px-3 py-2 bg-slate-900/50 border border-slate-600/50 rounded-lg text-white text-sm" /><button onClick={handleChangePw} className="px-4 py-2 bg-red-500/20 text-red-300 rounded-lg text-sm">Update</button></div></div><div className="grid grid-cols-2 gap-6"><ConfigListEditor title="Product Types" items={data.config.productTypes} onAdd={i => addConfigItem('productTypes', i)} onRemove={i => removeConfigItem('productTypes', i)} placeholder="Add..." newValue={configInputs.productTypes} setNewValue={v => setConfigInputs(p => ({ ...p, productTypes: v }))} /><ConfigListEditor title="Product Families" items={data.config.productFamilies} onAdd={i => addConfigItem('productFamilies', i)} onRemove={i => removeConfigItem('productFamilies', i)} placeholder="Add..." newValue={configInputs.productFamilies} setNewValue={v => setConfigInputs(p => ({ ...p, productFamilies: v }))} /><ConfigListEditor title="E-Sig Requirements" items={data.config.eSigRequirements} onAdd={i => addConfigItem('eSigRequirements', i)} onRemove={i => removeConfigItem('eSigRequirements', i)} placeholder="Add..." newValue={configInputs.eSigRequirements} setNewValue={v => setConfigInputs(p => ({ ...p, eSigRequirements: v }))} /><ConfigListEditor title="Transaction Pages" items={data.config.transactionPages} onAdd={i => addConfigItem('transactionPages', i)} onRemove={i => removeConfigItem('transactionPages', i)} placeholder="Add..." newValue={configInputs.transactionPages} setNewValue={v => setConfigInputs(p => ({ ...p, transactionPages: v }))} /><ConfigListEditor title="Computations" items={data.config.computations} onAdd={i => addConfigItem('computations', i)} onRemove={i => removeConfigItem('computations', i)} placeholder="Add..." newValue={configInputs.computations} setNewValue={v => setConfigInputs(p => ({ ...p, computations: v }))} /><ConfigListEditor title="Training Req Groups" items={data.config.trainingRequirementGroups} onAdd={i => addConfigItem('trainingRequirementGroups', i)} onRemove={i => removeConfigItem('trainingRequirementGroups', i)} placeholder="Add..." newValue={configInputs.trainingRequirementGroups} setNewValue={v => setConfigInputs(p => ({ ...p, trainingRequirementGroups: v }))} /><ConfigListEditor title="Units of Measure" items={data.config.unitsOfMeasure} onAdd={i => addConfigItem('unitsOfMeasure', i)} onRemove={i => removeConfigItem('unitsOfMeasure', i)} placeholder="Add..." newValue={configInputs.unitsOfMeasure} setNewValue={v => setConfigInputs(p => ({ ...p, unitsOfMeasure: v }))} /><ConfigListEditor title="Object Types" items={data.config.objectTypes} onAdd={i => addConfigItem('objectTypes', i)} onRemove={i => removeConfigItem('objectTypes', i)} placeholder="Add..." newValue={configInputs.objectTypes} setNewValue={v => setConfigInputs(p => ({ ...p, objectTypes: v }))} /></div></div>);
+  const renderSettings = () => (<div className="space-y-6"><div className="flex items-center justify-between"><h2 className="text-xl font-bold text-white">Settings</h2><button onClick={handleLockSettings} className="flex items-center gap-2 px-4 py-2 bg-slate-700/50 hover:bg-slate-600/50 text-slate-300 rounded-lg text-sm"><Lock className="w-4 h-4" />Lock Settings</button></div><div className="p-4 bg-slate-700/30 rounded-xl"><h3 className="text-sm font-semibold text-white mb-3">Change Password</h3><div className="grid grid-cols-3 gap-3"><input type="password" value={newPw} onChange={e => setNewPw(e.target.value)} placeholder="New password" className="px-3 py-2 bg-slate-900/50 border border-slate-600/50 rounded-lg text-white text-sm" /><input type="password" value={confirmPw} onChange={e => setConfirmPw(e.target.value)} placeholder="Confirm" className="px-3 py-2 bg-slate-900/50 border border-slate-600/50 rounded-lg text-white text-sm" /><button onClick={handleChangePw} className="px-4 py-2 bg-red-500/20 text-red-300 rounded-lg text-sm">Update</button></div></div><div className="grid grid-cols-2 gap-6"><ConfigListEditor title="Product Types" items={data.config.productTypes} onAdd={i => addConfigItem('productTypes', i)} onRemove={i => removeConfigItem('productTypes', i)} placeholder="Add..." newValue={configInputs.productTypes} setNewValue={v => setConfigInputs(p => ({ ...p, productTypes: v }))} /><ConfigListEditor title="Product Families" items={data.config.productFamilies} onAdd={i => addConfigItem('productFamilies', i)} onRemove={i => removeConfigItem('productFamilies', i)} placeholder="Add..." newValue={configInputs.productFamilies} setNewValue={v => setConfigInputs(p => ({ ...p, productFamilies: v }))} /><ConfigListEditor title="E-Sig Requirements" items={data.config.eSigRequirements} onAdd={i => addConfigItem('eSigRequirements', i)} onRemove={i => removeConfigItem('eSigRequirements', i)} placeholder="Add..." newValue={configInputs.eSigRequirements} setNewValue={v => setConfigInputs(p => ({ ...p, eSigRequirements: v }))} /><ConfigListEditor title="Transaction Pages" items={data.config.transactionPages} onAdd={i => addConfigItem('transactionPages', i)} onRemove={i => removeConfigItem('transactionPages', i)} placeholder="Add..." newValue={configInputs.transactionPages} setNewValue={v => setConfigInputs(p => ({ ...p, transactionPages: v }))} /><ConfigListEditor title="Computations" items={data.config.computations} onAdd={i => addConfigItem('computations', i)} onRemove={i => removeConfigItem('computations', i)} placeholder="Add..." newValue={configInputs.computations} setNewValue={v => setConfigInputs(p => ({ ...p, computations: v }))} /><ConfigListEditor title="Training Req Groups" items={data.config.trainingRequirementGroups} onAdd={i => addConfigItem('trainingRequirementGroups', i)} onRemove={i => removeConfigItem('trainingRequirementGroups', i)} placeholder="Add..." newValue={configInputs.trainingRequirementGroups} setNewValue={v => setConfigInputs(p => ({ ...p, trainingRequirementGroups: v }))} /><ConfigListEditor title="Units of Measure" items={data.config.unitsOfMeasure} onAdd={i => addConfigItem('unitsOfMeasure', i)} onRemove={i => removeConfigItem('unitsOfMeasure', i)} placeholder="Add..." newValue={configInputs.unitsOfMeasure} setNewValue={v => setConfigInputs(p => ({ ...p, unitsOfMeasure: v }))} /><ConfigListEditor title="Object Types" items={data.config.objectTypes} onAdd={i => addConfigItem('objectTypes', i)} onRemove={i => removeConfigItem('objectTypes', i)} placeholder="Add..." newValue={configInputs.objectTypes} setNewValue={v => setConfigInputs(p => ({ ...p, objectTypes: v }))} /><ConfigListEditor title="AQL Reject Reasons Groups" items={data.config.aqlRejectReasonsGroups || []} onAdd={i => addConfigItem('aqlRejectReasonsGroups', i)} onRemove={i => removeConfigItem('aqlRejectReasonsGroups', i)} placeholder="Add..." newValue={configInputs.aqlRejectReasonsGroups} setNewValue={v => setConfigInputs(p => ({ ...p, aqlRejectReasonsGroups: v }))} /></div></div>);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
@@ -634,7 +922,7 @@ export default function HiQCProductManager() {
             <button onClick={handleCommonObjectsClick} className={`flex items-center gap-2 px-4 py-2 rounded-lg ${activeView === 'commonObjects' ? 'bg-blue-500/20 text-blue-300' : 'hover:bg-slate-700/50 text-slate-300'}`}>{commonObjectsUnlocked ? <LockOpen className="w-4 h-4" /> : <Lock className="w-4 h-4" />}Common Objects</button>
             <button onClick={handleSettingsClick} className={`flex items-center gap-2 px-4 py-2 rounded-lg ${activeView === 'settings' ? 'bg-red-500/20 text-red-300' : 'hover:bg-slate-700/50 text-slate-300'}`}>{settingsUnlocked ? <LockOpen className="w-4 h-4" /> : <Lock className="w-4 h-4" />}Settings</button>
             {activeView === 'products' && <><input type="file" ref={fileInputRef} onChange={handleImport} accept=".xlsx,.xls" className="hidden" /><button onClick={() => fileInputRef.current?.click()} className="flex items-center gap-2 px-4 py-2 bg-slate-700/50 hover:bg-slate-600/50 text-slate-300 rounded-lg"><Upload className="w-4 h-4" />Import</button></>}
-            {totalModifiedCount > 0 && <button onClick={handleExport} className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-red-600 to-red-500 text-white font-medium rounded-lg shadow-lg"><Download className="w-4 h-4" />Export ({totalModifiedCount})</button>}
+            {(totalModifiedCount > 0 || data.products.length > 0) && <button onClick={() => setShowExportDialog(true)} className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-red-600 to-red-500 text-white font-medium rounded-lg shadow-lg"><Download className="w-4 h-4" />Export{totalModifiedCount > 0 && ` (${totalModifiedCount})`}</button>}
           </div>
         </div>
       </header>
@@ -669,7 +957,7 @@ export default function HiQCProductManager() {
               <div className="p-2 max-h-[75vh] overflow-y-auto text-sm">
                 {!selectedCommonObject ? <div className="text-center py-8 text-slate-400"><ClipboardList className="w-10 h-10 mx-auto mb-2 opacity-50" /><p>Select an item</p></div> : (
                   <div className="space-y-1">
-                    <TreeItem icon={selectedCommonType === 'aqlLevels' ? BarChart3 : Layers} label={selectedCommonObject.name || 'Unnamed'} isSelected={commonPath?.type && !commonPath?.ssdId && !commonPath?.lsdId} isModified={selectedCommonObject.isModified} onClick={() => setCommonPath({ type: selectedCommonType === 'aqlLevels' ? 'aqlLevel' : 'inspectionLevel', id: selectedCommonObject.id })} onDelete={() => selectedCommonType === 'aqlLevels' ? deleteAQLLevel(selectedCommonObject.id) : deleteInspectionLevel(selectedCommonObject.id)} />
+                    <TreeItem icon={selectedCommonType === 'aqlLevels' ? BarChart3 : Layers} label={selectedCommonObject.name || 'Unnamed'} isSelected={commonPath?.type && !commonPath?.ssdId && !commonPath?.lsdId} isModified={selectedCommonObject.isModified} onClick={() => setCommonPath({ type: selectedCommonType === 'aqlLevels' ? 'aqlLevel' : 'inspectionLevel', id: selectedCommonObject.id })} onCopy={() => selectedCommonType === 'aqlLevels' ? copyAQLLevel(selectedCommonObject.id) : copyInspectionLevel(selectedCommonObject.id)} onDelete={() => selectedCommonType === 'aqlLevels' ? deleteAQLLevel(selectedCommonObject.id) : deleteInspectionLevel(selectedCommonObject.id)} />
                     <div className="mt-3 pt-3 border-t border-slate-700/30">
                       <div className="flex items-center justify-between px-3 py-1"><span className="text-xs font-semibold text-slate-500 uppercase">{selectedCommonType === 'aqlLevels' ? 'Sample Size Details' : 'Lot Size Details'}</span><button onClick={() => selectedCommonType === 'aqlLevels' ? addSampleSizeDetail(selectedCommonObject.id) : addLotSizeDetail(selectedCommonObject.id)} className="p-1 hover:bg-slate-700/50 rounded text-slate-400"><Plus className="w-3 h-3" /></button></div>
                       {selectedCommonType === 'aqlLevels' ? selectedCommonObject.sampleSizeDetails?.map(ssd => (
@@ -752,19 +1040,29 @@ export default function HiQCProductManager() {
               <div className="p-2 max-h-[75vh] overflow-y-auto text-sm">
                 {!selectedProduct ? <div className="text-center py-8 text-slate-400"><Package className="w-10 h-10 mx-auto mb-2 opacity-50" /><p>Select a product</p></div> : (
                   <div className="space-y-1">
-                    <TreeItem icon={Package} label={`${selectedProduct.name}:${selectedProduct.revision}`} isSelected={selectedPath?.type === 'product'} onClick={() => setSelectedPath({ type: 'product', productId: selectedProduct.id })} onDelete={() => deleteProduct(selectedProduct.id)} isModified={selectedProduct.isModified} />
+                    <TreeItem icon={Package} label={`${selectedProduct.name}:${selectedProduct.revision}`} isSelected={selectedPath?.type === 'product'} onClick={() => setSelectedPath({ type: 'product', productId: selectedProduct.id })} onCopy={() => setCopyModal({ open: true, productId: selectedProduct.id, newRevision: '' })} onDelete={() => deleteProduct(selectedProduct.id)} isModified={selectedProduct.isModified} />
                     <div className="mt-3 pt-3 border-t border-slate-700/30">
-                      <TreeItem icon={FileText} label={`${epName}:${epRevision}`} badge={selectedProduct.electronicProcedure?.taskLists?.length || 0} isSelected={selectedPath?.type === 'ep'} isExpanded={expandedNodes[`ep-${selectedProduct.id}`]} onToggle={() => toggleNode(`ep-${selectedProduct.id}`)} onClick={() => setSelectedPath({ type: 'ep', productId: selectedProduct.id })} onAdd={() => setTaskListModal({ open: true, productId: selectedProduct.id })}>
-                        {selectedProduct.electronicProcedure?.taskLists?.map(tl => <TreeItem key={tl.id} icon={ListChecks} label={`${tl.name}:${getTaskListRevision(tl.name, epRevision)}`} badge={tl.taskItems?.length || 0} level={1} isSelected={selectedPath?.type === 'taskList' && selectedPath?.tlId === tl.id} isExpanded={expandedNodes[tl.id]} onToggle={() => toggleNode(tl.id)} onClick={() => setSelectedPath({ type: 'taskList', productId: selectedProduct.id, tlId: tl.id })} onAdd={() => addTaskItem(selectedProduct.id, tl.id)} onDelete={() => deleteTaskList(selectedProduct.id, tl.id)}>{tl.taskItems?.map(ti => <TreeItem key={ti.id} icon={Layers} label={ti.name || 'Unnamed'} level={2} isSelected={selectedPath?.type === 'taskItem' && selectedPath?.tiId === ti.id} onClick={() => setSelectedPath({ type: 'taskItem', productId: selectedProduct.id, tlId: tl.id, tiId: ti.id })} onDelete={() => deleteTaskItem(selectedProduct.id, tl.id, ti.id)} />)}</TreeItem>)}
+                      <TreeItem icon={FileText} label={`${epName}:${epRevision}`} badge={selectedProduct.electronicProcedure?.taskLists?.length || 0} isSelected={selectedPath?.type === 'ep'} isExpanded={expandedNodes[`ep-${selectedProduct.id}`]} onToggle={() => toggleNode(`ep-${selectedProduct.id}`)} onClick={() => setSelectedPath({ type: 'ep', productId: selectedProduct.id })} onAdd={() => setTaskListModal({ open: true, productId: selectedProduct.id })} isModified={selectedProduct.electronicProcedure?.isModified}>
+                        {selectedProduct.electronicProcedure?.taskLists?.map(tl => <TreeItem key={tl.id} icon={ListChecks} label={`${tl.name}:${getTaskListRevision(tl.name, epRevision)}`} badge={tl.taskItems?.length || 0} level={1} isSelected={selectedPath?.type === 'taskList' && selectedPath?.tlId === tl.id} isExpanded={expandedNodes[tl.id]} onToggle={() => toggleNode(tl.id)} onClick={() => setSelectedPath({ type: 'taskList', productId: selectedProduct.id, tlId: tl.id })} onAdd={() => addTaskItem(selectedProduct.id, tl.id)} onDelete={() => deleteTaskList(selectedProduct.id, tl.id)} isModified={tl.isModified}>{tl.taskItems?.map(ti => <TreeItem key={ti.id} icon={Layers} label={ti.name || 'Unnamed'} level={2} isSelected={selectedPath?.type === 'taskItem' && selectedPath?.tiId === ti.id} onClick={() => setSelectedPath({ type: 'taskItem', productId: selectedProduct.id, tlId: tl.id, tiId: ti.id })} onCopy={() => copyTaskItem(selectedProduct.id, tl.id, ti.id)} onDelete={() => deleteTaskItem(selectedProduct.id, tl.id, ti.id)} isModified={ti.isModified} />)}</TreeItem>)}
                       </TreeItem>
                     </div>
                     <div className="mt-3 pt-3 border-t border-slate-700/30">
                       <div className="flex items-center justify-between px-3 py-1"><span className="text-xs font-semibold text-slate-500 uppercase">Data Collection Defs</span><button onClick={() => addDCD(selectedProduct.id)} className="p-1 hover:bg-slate-700/50 rounded text-slate-400"><Plus className="w-3 h-3" /></button></div>
-                      {selectedProduct.dataCollectionDefs?.map(dcd => <TreeItem key={dcd.id} icon={Database} label={`${dcd.name}:${epRevision}`} badge={dcd.dataPoints?.length || 0} isSelected={selectedPath?.type === 'dcd' && selectedPath?.dcdId === dcd.id} isExpanded={expandedNodes[dcd.id]} onToggle={() => toggleNode(dcd.id)} onClick={() => setSelectedPath({ type: 'dcd', productId: selectedProduct.id, dcdId: dcd.id })} onAdd={() => addDP(selectedProduct.id, dcd.id)} onDelete={() => deleteDCD(selectedProduct.id, dcd.id)}>{dcd.dataPoints?.map(dp => <TreeItem key={dp.id} icon={Settings} label={dp.name || 'Unnamed'} level={1} isSelected={selectedPath?.type === 'dataPoint' && selectedPath?.dpId === dp.id} onClick={() => setSelectedPath({ type: 'dataPoint', productId: selectedProduct.id, dcdId: dcd.id, dpId: dp.id })} onDelete={() => deleteDP(selectedProduct.id, dcd.id, dp.id)} />)}</TreeItem>)}
+                      {selectedProduct.dataCollectionDefs?.map(dcd => <TreeItem key={dcd.id} icon={Database} label={`${dcd.name}:${epRevision}`} badge={dcd.dataPoints?.length || 0} isSelected={selectedPath?.type === 'dcd' && selectedPath?.dcdId === dcd.id} isExpanded={expandedNodes[dcd.id]} onToggle={() => toggleNode(dcd.id)} onClick={() => setSelectedPath({ type: 'dcd', productId: selectedProduct.id, dcdId: dcd.id })} onAdd={() => addDP(selectedProduct.id, dcd.id)} onCopy={() => copyDCD(selectedProduct.id, dcd.id)} onDelete={() => deleteDCD(selectedProduct.id, dcd.id)} isModified={dcd.isModified}>{dcd.dataPoints?.map(dp => <TreeItem key={dp.id} icon={Settings} label={dp.name || 'Unnamed'} level={1} isSelected={selectedPath?.type === 'dataPoint' && selectedPath?.dpId === dp.id} onClick={() => setSelectedPath({ type: 'dataPoint', productId: selectedProduct.id, dcdId: dcd.id, dpId: dp.id })} onCopy={() => copyDP(selectedProduct.id, dcd.id, dp.id)} onDelete={() => deleteDP(selectedProduct.id, dcd.id, dp.id)} isModified={dp.isModified} />)}</TreeItem>)}
                     </div>
                     <div className="mt-3 pt-3 border-t border-slate-700/30">
                       <div className="flex items-center justify-between px-3 py-1"><span className="text-xs font-semibold text-slate-500 uppercase">Sampling Plans</span><button onClick={() => addSP(selectedProduct.id)} className="p-1 hover:bg-slate-700/50 rounded text-slate-400"><Plus className="w-3 h-3" /></button></div>
-                      {selectedProduct.samplingPlans?.map(sp => <TreeItem key={sp.id} icon={FlaskConical} label={`${sp.name}:${epRevision}`} isSelected={selectedPath?.type === 'samplingPlan' && selectedPath?.spId === sp.id} onClick={() => setSelectedPath({ type: 'samplingPlan', productId: selectedProduct.id, spId: sp.id })} onDelete={() => deleteSP(selectedProduct.id, sp.id)} />)}
+                      {selectedProduct.samplingPlans?.map(sp => (
+                        <TreeItem key={sp.id} icon={FlaskConical} label={`${sp.name}:${epRevision}`} isSelected={selectedPath?.type === 'samplingPlan' && selectedPath?.spId === sp.id} onClick={() => setSelectedPath({ type: 'samplingPlan', productId: selectedProduct.id, spId: sp.id })} onCopy={() => copySP(selectedProduct.id, sp.id)} onDelete={() => deleteSP(selectedProduct.id, sp.id)} onAdd={() => addSampleTest(selectedProduct.id, sp.id)} isExpanded={expandedNodes[sp.id]} onToggle={() => toggleNode(sp.id)} badge={sp.sampleTests?.length || 0} isModified={sp.isModified}>
+                          {sp.sampleTests?.map(st => (
+                            <TreeItem key={st.id} icon={Beaker} label={st.name || 'New Sample Test'} level={1} isSelected={selectedPath?.type === 'sampleTest' && selectedPath?.stId === st.id} onClick={() => setSelectedPath({ type: 'sampleTest', productId: selectedProduct.id, spId: sp.id, stId: st.id })} onCopy={() => copySampleTest(selectedProduct.id, sp.id, st.id)} onDelete={() => deleteSampleTest(selectedProduct.id, sp.id, st.id)} onAdd={() => addSampleDP(selectedProduct.id, sp.id, st.id)} isExpanded={expandedNodes[st.id]} onToggle={() => toggleNode(st.id)} badge={st.sampleDataPoints?.length || 0} isModified={st.isModified}>
+                              {st.sampleDataPoints?.map(sdp => (
+                                <TreeItem key={sdp.id} icon={BarChart3} label={sdp.name || 'New Sample Data Point'} level={2} isSelected={selectedPath?.type === 'sampleDataPoint' && selectedPath?.sdpId === sdp.id} onClick={() => setSelectedPath({ type: 'sampleDataPoint', productId: selectedProduct.id, spId: sp.id, stId: st.id, sdpId: sdp.id })} onCopy={() => copySampleDP(selectedProduct.id, sp.id, st.id, sdp.id)} onDelete={() => deleteSampleDP(selectedProduct.id, sp.id, st.id, sdp.id)} isModified={sdp.isModified} />
+                              ))}
+                            </TreeItem>
+                          ))}
+                        </TreeItem>
+                      ))}
                     </div>
                   </div>
                 )}
@@ -780,6 +1078,12 @@ export default function HiQCProductManager() {
       {showPasswordDialog && <div className="fixed inset-0 z-50 flex items-center justify-center"><div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm" onClick={() => setShowPasswordDialog(false)} /><div className="relative bg-slate-800 rounded-xl shadow-2xl border border-red-500/20 w-full max-w-sm p-6"><div className="flex items-center gap-3 mb-4"><div className="p-2 bg-red-500/20 rounded-lg"><Shield className="w-6 h-6 text-red-400" /></div><div><h3 className="text-lg font-semibold text-white">Settings Access</h3><p className="text-xs text-slate-400">Enter password to unlock</p></div></div><div className="space-y-4"><div className="relative"><input type={showPw ? 'text' : 'password'} value={passwordInput} onChange={e => { setPasswordInput(e.target.value); setPasswordError(''); }} onKeyDown={e => { if (e.key === 'Enter') handleUnlock(); }} placeholder="Enter password" autoFocus className="w-full px-3 py-3 pr-10 bg-slate-900/50 border border-slate-600/50 rounded-lg text-white placeholder-slate-500" /><button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">{showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div>{passwordError && <p className="text-rose-400 text-sm">{passwordError}</p>}<div className="flex gap-3"><button type="button" onClick={() => setShowPasswordDialog(false)} className="flex-1 px-4 py-2 text-slate-400 hover:bg-slate-700/50 rounded-lg">Cancel</button><button type="button" onClick={handleUnlock} className="flex-1 px-4 py-2 bg-red-500 hover:bg-red-400 text-white font-medium rounded-lg">Unlock</button></div></div><p className="text-xs text-slate-500 mt-4 text-center">Default: admin123</p></div></div>}
 
       {showCommonPwDialog && <div className="fixed inset-0 z-50 flex items-center justify-center"><div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm" onClick={() => setShowCommonPwDialog(false)} /><div className="relative bg-slate-800 rounded-xl shadow-2xl border border-blue-500/20 w-full max-w-sm p-6"><div className="flex items-center gap-3 mb-4"><div className="p-2 bg-blue-500/20 rounded-lg"><Shield className="w-6 h-6 text-blue-400" /></div><div><h3 className="text-lg font-semibold text-white">Common Objects Access</h3><p className="text-xs text-slate-400">Enter password to unlock</p></div></div><div className="space-y-4"><div className="relative"><input type={showPw ? 'text' : 'password'} value={commonPwInput} onChange={e => { setCommonPwInput(e.target.value); setCommonPwError(''); }} onKeyDown={e => { if (e.key === 'Enter') handleCommonUnlock(); }} placeholder="Enter password" autoFocus className="w-full px-3 py-3 pr-10 bg-slate-900/50 border border-slate-600/50 rounded-lg text-white placeholder-slate-500" /><button type="button" onClick={() => setShowPw(!showPw)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">{showPw ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button></div>{commonPwError && <p className="text-rose-400 text-sm">{commonPwError}</p>}<div className="flex gap-3"><button type="button" onClick={() => setShowCommonPwDialog(false)} className="flex-1 px-4 py-2 text-slate-400 hover:bg-slate-700/50 rounded-lg">Cancel</button><button type="button" onClick={handleCommonUnlock} className="flex-1 px-4 py-2 bg-blue-500 hover:bg-blue-400 text-white font-medium rounded-lg">Unlock</button></div></div><p className="text-xs text-slate-500 mt-4 text-center">Same password as Settings</p></div></div>}
+
+      {showExportDialog && <div className="fixed inset-0 z-50 flex items-center justify-center"><div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm" onClick={() => setShowExportDialog(false)} /><div className="relative bg-slate-800 rounded-xl shadow-2xl border border-emerald-500/20 w-full max-w-sm p-6"><div className="flex items-center gap-3 mb-4"><div className="p-2 bg-emerald-500/20 rounded-lg"><Download className="w-6 h-6 text-emerald-400" /></div><div><h3 className="text-lg font-semibold text-white">Export Data</h3><p className="text-xs text-slate-400">Choose export option</p></div></div><div className="space-y-3"><button onClick={() => handleExport(false)} disabled={totalModifiedCount === 0} className={`w-full p-4 rounded-lg text-left ${totalModifiedCount > 0 ? 'bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40' : 'bg-slate-700/30 border border-slate-600/30 opacity-50 cursor-not-allowed'}`}><div className="flex items-center justify-between"><span className="font-medium text-white">Export Modified Only</span>{totalModifiedCount > 0 && <span className="px-2 py-0.5 text-xs rounded-full bg-emerald-500/30 text-emerald-300">{totalModifiedCount}</span>}</div><p className="text-xs text-slate-400 mt-1">Export only items that have been changed</p></button><button onClick={() => handleExport(true)} className="w-full p-4 rounded-lg text-left bg-slate-700/50 hover:bg-slate-600/50 border border-slate-600/40"><div className="flex items-center justify-between"><span className="font-medium text-white">Export All Data</span><span className="px-2 py-0.5 text-xs rounded-full bg-slate-500/30 text-slate-300">{data.products.length + (data.commonObjects?.aqlLevels?.length || 0) + (data.commonObjects?.inspectionLevels?.length || 0)}</span></div><p className="text-xs text-slate-400 mt-1">Export all products and common objects</p></button></div><button onClick={() => setShowExportDialog(false)} className="mt-4 w-full p-2 text-slate-400 hover:bg-slate-700/50 rounded-lg">Cancel</button></div></div>}
+
+      {exportReview.open && <div className="fixed inset-0 z-50 flex items-center justify-center"><div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm" onClick={() => setExportReview({ open: false, exportAll: false, items: null })} /><div className="relative bg-slate-800 rounded-xl shadow-2xl border border-emerald-500/20 w-full max-w-2xl p-6 max-h-[85vh] flex flex-col"><div className="flex items-center gap-3 mb-4"><div className="p-2 bg-emerald-500/20 rounded-lg"><Download className="w-6 h-6 text-emerald-400" /></div><div><h3 className="text-lg font-semibold text-white">Review Export</h3><p className="text-xs text-slate-400">{exportReview.exportAll ? 'Exporting all data' : 'Exporting modified items only'}</p></div></div><div className="flex-1 overflow-y-auto space-y-4 pr-2">{exportReview.items?.products?.length > 0 && <div className="bg-slate-700/30 rounded-lg p-3"><div className="flex items-center gap-2 mb-2"><Package className="w-4 h-4 text-red-400" /><span className="text-sm font-medium text-white">Products ({exportReview.items.products.length})</span></div><div className="grid grid-cols-2 gap-1">{exportReview.items.products.map((p, i) => <div key={i} className="text-xs text-slate-300 bg-slate-800/50 px-2 py-1 rounded">{p.name}:{p.rev}</div>)}</div></div>}{exportReview.items?.eps?.length > 0 && <div className="bg-slate-700/30 rounded-lg p-3"><div className="flex items-center gap-2 mb-2"><FileText className="w-4 h-4 text-amber-400" /><span className="text-sm font-medium text-white">Electronic Procedures ({exportReview.items.eps.length})</span></div><div className="grid grid-cols-2 gap-1">{exportReview.items.eps.map((ep, i) => <div key={i} className="text-xs text-slate-300 bg-slate-800/50 px-2 py-1 rounded">{ep.name}:{ep.rev}</div>)}</div></div>}{exportReview.items?.taskLists?.length > 0 && <div className="bg-slate-700/30 rounded-lg p-3"><div className="flex items-center gap-2 mb-2"><ListChecks className="w-4 h-4 text-blue-400" /><span className="text-sm font-medium text-white">Task Lists ({exportReview.items.taskLists.length})</span></div><div className="grid grid-cols-2 gap-1">{exportReview.items.taskLists.map((tl, i) => <div key={i} className="text-xs text-slate-300 bg-slate-800/50 px-2 py-1 rounded">{tl.name}:{tl.rev}</div>)}</div></div>}{exportReview.items?.dcds?.length > 0 && <div className="bg-slate-700/30 rounded-lg p-3"><div className="flex items-center gap-2 mb-2"><Database className="w-4 h-4 text-cyan-400" /><span className="text-sm font-medium text-white">Data Collection Defs ({exportReview.items.dcds.length})</span></div><div className="grid grid-cols-2 gap-1">{exportReview.items.dcds.map((dcd, i) => <div key={i} className="text-xs text-slate-300 bg-slate-800/50 px-2 py-1 rounded">{dcd.name}:{dcd.rev}</div>)}</div></div>}{exportReview.items?.samplingPlans?.length > 0 && <div className="bg-slate-700/30 rounded-lg p-3"><div className="flex items-center gap-2 mb-2"><FlaskConical className="w-4 h-4 text-emerald-400" /><span className="text-sm font-medium text-white">Sampling Plans ({exportReview.items.samplingPlans.length})</span></div><div className="grid grid-cols-2 gap-1">{exportReview.items.samplingPlans.map((sp, i) => <div key={i} className="text-xs text-slate-300 bg-slate-800/50 px-2 py-1 rounded">{sp.name}:{sp.rev}</div>)}</div></div>}{exportReview.items?.aqlLevels?.length > 0 && <div className="bg-slate-700/30 rounded-lg p-3"><div className="flex items-center gap-2 mb-2"><BarChart3 className="w-4 h-4 text-purple-400" /><span className="text-sm font-medium text-white">AQL Levels ({exportReview.items.aqlLevels.length})</span></div><div className="grid grid-cols-2 gap-1">{exportReview.items.aqlLevels.map((a, i) => <div key={i} className="text-xs text-slate-300 bg-slate-800/50 px-2 py-1 rounded">{a.name}</div>)}</div></div>}{exportReview.items?.inspectionLevels?.length > 0 && <div className="bg-slate-700/30 rounded-lg p-3"><div className="flex items-center gap-2 mb-2"><Layers className="w-4 h-4 text-orange-400" /><span className="text-sm font-medium text-white">Inspection Levels ({exportReview.items.inspectionLevels.length})</span></div><div className="grid grid-cols-2 gap-1">{exportReview.items.inspectionLevels.map((il, i) => <div key={i} className="text-xs text-slate-300 bg-slate-800/50 px-2 py-1 rounded">{il.name}</div>)}</div></div>}</div><div className="flex gap-3 mt-4 pt-4 border-t border-slate-700/50"><button onClick={() => setExportReview({ open: false, exportAll: false, items: null })} className="flex-1 px-4 py-2 text-slate-400 hover:bg-slate-700/50 rounded-lg">Cancel</button><button onClick={handleExportConfirm} className="flex-1 px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-white font-medium rounded-lg flex items-center justify-center gap-2"><Download className="w-4 h-4" />Confirm Export</button></div></div></div>}
+
+      {copyModal.open && (() => { const sourceProduct = data.products.find(p => p.id === copyModal.productId); return <div className="fixed inset-0 z-50 flex items-center justify-center"><div className="absolute inset-0 bg-slate-900/80 backdrop-blur-sm" onClick={() => setCopyModal({ open: false, productId: null, newRevision: '' })} /><div className="relative bg-slate-800 rounded-xl shadow-2xl border border-blue-500/20 w-full max-w-md p-6"><div className="flex items-center gap-3 mb-4"><div className="p-2 bg-blue-500/20 rounded-lg"><Copy className="w-6 h-6 text-blue-400" /></div><div><h3 className="text-lg font-semibold text-white">Copy Product</h3><p className="text-xs text-slate-400">Create a new revision from {sourceProduct?.name}:{sourceProduct?.revision}</p></div></div><div className="space-y-4"><div className="p-3 bg-slate-700/30 rounded-lg"><p className="text-sm text-slate-300 mb-2">This will copy:</p><ul className="text-xs text-slate-400 space-y-1"><li>• Electronic Procedure with {sourceProduct?.electronicProcedure?.taskLists?.length || 0} Task List(s)</li><li>• {sourceProduct?.dataCollectionDefs?.length || 0} Data Collection Definition(s)</li><li>• {sourceProduct?.samplingPlans?.length || 0} Sampling Plan(s)</li></ul></div><div><label className="block text-sm font-medium text-slate-300 mb-1">New Revision <span className="text-red-400">*</span></label><input type="text" value={copyModal.newRevision} onChange={e => setCopyModal(p => ({ ...p, newRevision: e.target.value.toUpperCase() }))} placeholder="e.g., W, X, or 2" autoFocus className="w-full px-3 py-2 bg-slate-900/50 border border-slate-600/50 rounded-lg text-white placeholder-slate-500" /></div><div className="flex gap-3"><button onClick={() => setCopyModal({ open: false, productId: null, newRevision: '' })} className="flex-1 px-4 py-2 text-slate-400 hover:bg-slate-700/50 rounded-lg">Cancel</button><button onClick={() => copyProduct(copyModal.productId)} disabled={!copyModal.newRevision.trim()} className={`flex-1 px-4 py-2 font-medium rounded-lg flex items-center justify-center gap-2 ${copyModal.newRevision.trim() ? 'bg-blue-500 hover:bg-blue-400 text-white' : 'bg-slate-700/50 text-slate-500 cursor-not-allowed'}`}><Copy className="w-4 h-4" />Create Copy</button></div></div></div></div>; })()}
 
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
     </div>

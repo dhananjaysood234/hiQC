@@ -633,11 +633,81 @@ export default function HiQCProductManager() {
         const epSheet = getSheet('ElectronicProcedure');
         const tlSheet = getSheet('TaskList');
         const tiSheet = getSheet('TaskItems');
-        const dcdSheet = getSheet('UserDataCollectionDef');
+        const dcdSheet = getSheet('UserDataCollectionDef').length ? getSheet('UserDataCollectionDef') : getSheet('DataCollectionDef');
         const dpSheet = getSheet('DataPoints');
         const spSheet = getSheet('SamplingPlan');
+        const stSheet = getSheet('SampleTest');
+        const sdpSheet = getSheet('SampleDataPoint');
+        const aqlSheet = getSheet('AQLLevel');
+        const ssdSheet = getSheet('SampleSizeDetail');
+        const ilSheet = getSheet('InspectionLevel');
+        const lsdSheet = getSheet('LotSizeDetail');
         
-        if (!productSheet.length) { showToast('No products found in file', 'error'); return; }
+        // Import Common Objects
+        let aqlCount = 0, ilCount = 0;
+        const newAQLLevels = [];
+        const updatedAQLIds = [];
+        aqlSheet.forEach(row => {
+          const name = row['Name'];
+          if (!name) return;
+          const existing = data.commonObjects?.aqlLevels?.find(a => a.name === name);
+          const aqlId = existing?.id || generateId();
+          if (existing) updatedAQLIds.push(existing.id);
+          
+          const aql = {
+            id: aqlId,
+            name,
+            description: row['Description'] || '',
+            isModified: true,
+            sampleSizeDetails: []
+          };
+          
+          // Parse Sample Size Details for this AQL Level
+          ssdSheet.filter(r => r['AQL Level'] === name).forEach(ssdRow => {
+            aql.sampleSizeDetails.push({
+              id: generateId(),
+              sampleSizeCode: ssdRow['Sample Size Code'] || '',
+              sampleSize: parseInt(ssdRow['Sample Size']) || 0,
+              rejectionNumber: parseInt(ssdRow['Rejection Number']) || 0
+            });
+          });
+          
+          newAQLLevels.push(aql);
+          aqlCount++;
+        });
+        
+        const newInspectionLevels = [];
+        const updatedILIds = [];
+        ilSheet.forEach(row => {
+          const name = row['Name'];
+          if (!name) return;
+          const existing = data.commonObjects?.inspectionLevels?.find(i => i.name === name);
+          const ilId = existing?.id || generateId();
+          if (existing) updatedILIds.push(existing.id);
+          
+          const il = {
+            id: ilId,
+            name,
+            description: row['Description'] || '',
+            isModified: true,
+            lotSizeDetails: []
+          };
+          
+          // Parse Lot Size Details for this Inspection Level
+          lsdSheet.filter(r => r['Inspection Level'] === name).forEach(lsdRow => {
+            il.lotSizeDetails.push({
+              id: generateId(),
+              minQty: parseInt(lsdRow['Min Qty']) || 0,
+              maxQty: parseInt(lsdRow['Max Qty']) || 0,
+              sampleSizeCode: lsdRow['Sample Size Code'] || ''
+            });
+          });
+          
+          newInspectionLevels.push(il);
+          ilCount++;
+        });
+        
+        if (!productSheet.length && !aqlCount && !ilCount) { showToast('No data found in file', 'error'); return; }
         
         const newProducts = [];
         const updatedIds = [];
@@ -674,15 +744,65 @@ export default function HiQCProductManager() {
             product.electronicProcedure.executionMode = findValueByLabel(executionModes, epRow['Execution Mode']) || '1';
           }
           
-          // Parse Sampling Plans
+          // Parse Sampling Plans with Sample Tests and Sample Data Points
+          const spMap = {};
           spSheet.filter(r => r['Product:Rev'] === prodKey).forEach(row => {
-            product.samplingPlans.push({
+            const sp = {
               id: generateId(),
               name: row['Name'] || '',
               description: '',
               isROR: parseBool(row['Is ROR?']),
-              spec: row['Spec'] || ''
-            });
+              spec: row['Spec'] || '',
+              sampleSizeBasedOnStartQty: parseBool(row['Sample Size Based On Start Qty']),
+              isModified: true,
+              sampleTests: []
+            };
+            spMap[row['Name']] = sp;
+            product.samplingPlans.push(sp);
+          });
+          
+          // Parse Sample Tests
+          const stMap = {};
+          stSheet.forEach(row => {
+            const spRefFull = row['SamplingPlan:Rev'];
+            const spRef = spRefFull?.split(':')[0];
+            const sp = spMap[spRef];
+            if (sp) {
+              const st = {
+                id: generateId(),
+                name: row['Name'] || '',
+                description: row['Description'] || '',
+                instruction: row['Instruction'] || '',
+                sampleType: row['Sample Type'] || 'Measured',
+                aqlRejectReasonsGroup: row['AQL Reject Reasons Group'] || '',
+                isModified: true,
+                sampleDataPoints: []
+              };
+              stMap[`${spRef}:${row['Name']}`] = st;
+              sp.sampleTests.push(st);
+            }
+          });
+          
+          // Parse Sample Data Points
+          sdpSheet.forEach(row => {
+            const spRefFull = row['SamplingPlan:Rev'];
+            const spRef = spRefFull?.split(':')[0];
+            const stName = row['SampleTest'];
+            const st = stMap[`${spRef}:${stName}`];
+            if (st) {
+              st.sampleDataPoints.push({
+                id: generateId(),
+                name: row['Name'] || '',
+                description: row['Description'] || '',
+                dataType: row['Data Type'] || 'Integer',
+                uom: row['UoM'] || '',
+                showLimits: parseBool(row['Show Limits']),
+                lowerLimit: row['Lower Limit'] || '',
+                upperLimit: row['Upper Limit'] || '',
+                defaultValue: row['Default Value'] || '',
+                isModified: true
+              });
+            }
           });
           
           // Parse Data Collection Defs and Data Points
@@ -695,6 +815,7 @@ export default function HiQCProductManager() {
               isROR: parseBool(row['Is ROR?']),
               displayLimits: parseBool(row['Display Limits']),
               dataPointLayout: 'Row Column Position',
+              isModified: true,
               dataPoints: []
             };
             dcdMap[row['Name']] = dcd;
@@ -729,7 +850,8 @@ export default function HiQCProductManager() {
                 attributeName: row['Attribute Name'] || '',
                 displayMode: '',
                 objectType: '',
-                selectionValueType: ''
+                selectionValueType: '',
+                isModified: true
               });
             }
           });
@@ -741,10 +863,12 @@ export default function HiQCProductManager() {
             const tl = {
               id: generateId(),
               name: tlName,
+              sequence: parseInt(row['Sequence']) || 1,
               description: '',
               isROR: parseBool(row['Is ROR?']),
               executionMode: findValueByLabel(executionModes, row['Execution Mode']) || '1',
               instruction: row['Instruction'] || '',
+              isModified: true,
               taskItems: []
             };
             // Store with the expected revision for this task list
@@ -762,7 +886,7 @@ export default function HiQCProductManager() {
               const dcdRef = row['DCD']?.split(':')[0];
               const dcd = dcdMap[dcdRef];
               const spRef = row['Sampling Plan']?.split(':')[0];
-              const sp = product.samplingPlans.find(s => s.name === spRef);
+              const sp = spMap[spRef];
               
               tl.taskItems.push({
                 id: generateId(),
@@ -781,7 +905,8 @@ export default function HiQCProductManager() {
                 dataCollectionDefId: dcd?.id || null,
                 transactionPage: '',
                 samplingPlanId: sp?.id || null,
-                computation: ''
+                computation: '',
+                isModified: true
               });
             }
           });
@@ -791,11 +916,27 @@ export default function HiQCProductManager() {
         
         // Remove products that will be replaced, then add all imported products
         const keptProducts = data.products.filter(p => !updatedIds.includes(p.id));
-        setData(prev => ({ ...prev, products: [...keptProducts, ...newProducts] }));
+        const keptAQLs = (data.commonObjects?.aqlLevels || []).filter(a => !updatedAQLIds.includes(a.id));
+        const keptILs = (data.commonObjects?.inspectionLevels || []).filter(i => !updatedILIds.includes(i.id));
         
+        setData(prev => ({ 
+          ...prev, 
+          products: [...keptProducts, ...newProducts],
+          commonObjects: {
+            ...prev.commonObjects,
+            aqlLevels: [...keptAQLs, ...newAQLLevels],
+            inspectionLevels: [...keptILs, ...newInspectionLevels]
+          }
+        }));
+        
+        const parts = [];
         const updatedCount = updatedIds.length;
         const newCount = newProducts.length - updatedCount;
-        showToast(`Imported: ${newCount} new, ${updatedCount} updated`);
+        if (newCount > 0) parts.push(`${newCount} new products`);
+        if (updatedCount > 0) parts.push(`${updatedCount} updated products`);
+        if (aqlCount > 0) parts.push(`${aqlCount} AQL Levels`);
+        if (ilCount > 0) parts.push(`${ilCount} Inspection Levels`);
+        showToast(`Imported: ${parts.join(', ')}`);
       } catch (err) {
         console.error('Import error:', err);
         showToast('Error reading file', 'error');
@@ -803,7 +944,7 @@ export default function HiQCProductManager() {
     };
     reader.readAsBinaryString(file);
     e.target.value = '';
-  }, [data.products, showToast]);
+  }, [data.products, data.commonObjects, showToast]);
 
   const getSelectedItem = useCallback(() => { 
     if (!selectedPath || !selectedProduct) return null; 

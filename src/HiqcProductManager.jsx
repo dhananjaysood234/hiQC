@@ -184,7 +184,17 @@ export default function HiQCProductManager() {
   const [commonPwInput, setCommonPwInput] = useState('');
   const [commonPwError, setCommonPwError] = useState('');
 
-  useEffect(() => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {} }, [data]);
+  useEffect(() => {
+  if (!data) return;
+
+  fetch('/api/save-data', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify(data)
+  }).catch(() => {});
+}, [data]);
 
   const selectedProduct = useMemo(() => data.products.find(p => p.id === selectedProductId), [data.products, selectedProductId]);
   const epRevision = selectedProduct?.electronicProcedure?.revision || '1';
